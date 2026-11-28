@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, Input, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, Input, OnInit } from '@angular/core';
 
 import { ClassementJoueurResponse } from '../../models/classement-joueur-response';
 import { Royaume } from '../../models/royaume.model';
@@ -16,6 +16,7 @@ export class ClassementRoyaumes implements OnInit {
 
 
   private royaumeService = inject(RoyaumeService);
+  private cdr = inject(ChangeDetectorRef);
 
   @Input({ required: true }) royaume!: Royaume;
 
@@ -33,17 +34,20 @@ export class ClassementRoyaumes implements OnInit {
 
     this.chargement = true;
     this.erreur = false;
+    this.cdr.markForCheck();
 
     this.royaumeService.getClassementParPartie(this.partieId)
       .subscribe({
         next: (classement) => {
           this.classement = classement;
           this.chargement = false;
+          this.cdr.markForCheck();
         },
         error: (err) => {
           console.error('Erreur lors du chargement du classement', err);
           this.erreur = true;
           this.chargement = false;
+          this.cdr.markForCheck();
         }
       });
   }
