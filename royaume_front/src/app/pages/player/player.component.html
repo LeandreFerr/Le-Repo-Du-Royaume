@@ -394,8 +394,9 @@
 
   @if (!estEnAttente && activePage === 'classement' && royaume) {
     <app-classement-royaumes
-      [royaume]="royaume">
-    </app-classement-royaumes>
+  [royaume]="royaume"
+  [partieId]="partieId"
+/>
   }
 
   <!-- SURIMPRESSION : SALLE DU CHÂTEAU (TP PIKACHU) -->
