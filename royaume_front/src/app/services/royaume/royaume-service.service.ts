@@ -330,12 +330,13 @@ getCatalogueBatiments(
 
   }
 
-  getClassementParPartie(
+
+getClassementParPartie(
   partieId: number
 ): Observable<ClassementJoueurResponse[]> {
 
   return this.http.get<ClassementJoueurResponse[]>(
-    `/api/royaumes/partie/${partieId}/classement`
+    `/api/classement/partie/${partieId}`
   );
 }
 

@@ -1,9 +1,9 @@
-import { Component, inject, Input, OnInit } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { Component, inject, Input, OnInit } from '@angular/core';
 
-import { RoyaumeService } from '../../services/royaume.service';
-import { Royaume } from '../../models/royaume.model';
 import { ClassementJoueurResponse } from '../../models/classement-joueur-response';
+import { Royaume } from '../../models/royaume.model';
+import { RoyaumeService } from '../../services/royaume/royaume-service.service';
 
 @Component({
   selector: 'app-classement-royaumes',
@@ -13,6 +13,7 @@ import { ClassementJoueurResponse } from '../../models/classement-joueur-respons
   templateUrl: './classement-royaumes.component.html',
 })
 export class ClassementRoyaumes implements OnInit {
+
 
   private royaumeService = inject(RoyaumeService);
 
@@ -24,7 +25,6 @@ export class ClassementRoyaumes implements OnInit {
 
   chargement = true;
   erreur = false;
-
   ngOnInit(): void {
     this.chargerClassement();
   }
