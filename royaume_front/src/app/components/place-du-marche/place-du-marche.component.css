@@ -1,8 +1,10 @@
 
 :host {
   display: block;
+  width: 100%;
   min-height: 100vh;
   font-family: "Cinzel", serif;
+  overflow-x: hidden;
 }
 
 /* POLICES */
@@ -29,12 +31,13 @@
 /* PAGE */
 
 .marche-page {
-  min-height: 100vh;
+  width: 100%;
+  min-height: 100%;
   box-sizing: border-box;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 40px 20px;
+  padding: 20px;
   background: #000;
 }
 
@@ -42,6 +45,7 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 850px;
+  margin: 0 auto;
   padding: 35px;
   color: #f5e2b4;
   background: linear-gradient(
