@@ -50,8 +50,12 @@ public class CorsConfig {
         return source;
     }
 
+
+    /*  Gerer par le token jwt  
     @Bean
     public CorsFilter corsFilter(CorsConfigurationSource corsConfigurationSource) {
         return new CorsFilter(corsConfigurationSource);
     }
+    */
+
 }

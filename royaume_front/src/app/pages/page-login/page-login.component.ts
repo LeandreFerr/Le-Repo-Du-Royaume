@@ -5,6 +5,7 @@ import { SessionService } from '../../services/session/session.service';
 
 import { HttpErrorResponse } from '@angular/common/http';
 
+
 import {
   FormBuilder,
   ReactiveFormsModule,
@@ -13,7 +14,7 @@ import {
 
 
 import { CommonModule } from '@angular/common';
-import { UtilisateurResponse, UtilisateurService } from '../../services/utilisateur/utilisateur.service';
+import { UtilisateurResponse, UtilisateurService, AuthResponse } from '../../services/utilisateur/utilisateur.service';
 
 @Component({
   selector: 'app-page-login',
@@ -51,8 +52,8 @@ export class PageLogin {
 
     this.utilisateurService.login(pseudo!, password!).subscribe({
 
-      next: (utilisateur: UtilisateurResponse) => {
-        this.session.enregistrer(utilisateur);
+      next: (reponse: AuthResponse) => {
+        this.session.enregistrer(reponse.utilisateur, reponse.token);
         this.erreur = '';
         this.router.navigate(['/']);
       },
