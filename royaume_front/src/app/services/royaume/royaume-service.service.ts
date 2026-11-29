@@ -12,7 +12,7 @@ import { ModeleBatiment } from '../../models/modele-batiment.model';
 import { ReparationBatiment } from '../../models/reparation-batiment.model';
 import { Ressource } from '../../models/ressource.model';
 import { Royaume } from '../../models/royaume.model';
-
+import { ClassementJoueurResponse } from '../../models/classement-joueur-response';
 // ========================================
 // TYPES DES RÉPONSES ET REQUÊTES
 // ========================================
@@ -329,6 +329,16 @@ getCatalogueBatiments(
     );
 
   }
+
+
+getClassementParPartie(
+  partieId: number
+): Observable<ClassementJoueurResponse[]> {
+
+  return this.http.get<ClassementJoueurResponse[]>(
+    `/api/classement/partie/${partieId}`
+  );
+}
 
 
 }

@@ -6,7 +6,7 @@ pipeline {
             steps {
                 script {
                     git url: 'https://github.com/LeandreFerr/Le-Repo-Du-Royaume.git',
-                        branch: 'ci-cd-docker'
+                        branch: 'dev'
                 }
             }
         }

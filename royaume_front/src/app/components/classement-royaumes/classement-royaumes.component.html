@@ -1,0 +1,95 @@
+
+<section class="ranking-panel">
+
+  <header class="panel-header">
+
+    <div class="panel-heading">
+      <span class="section-label">Chroniques du royaume</span>
+
+      <h1>Classement des joueurs</h1>
+
+      <p>Les royaumes les plus puissants de cette partie.</p>
+    </div>
+
+  </header>
+
+  <div class="panel-content">
+
+    @if (chargement) {
+
+      <p class="status-message">Consultation des archives royales...</p>
+
+    } @else if (erreur) {
+
+      <p class="status-message error">
+        Impossible de charger le classement.
+      </p>
+
+    } @else if (classement.length === 0) {
+
+      <p class="status-message">
+        Aucun royaume à afficher pour cette partie.
+      </p>
+
+    } @else {
+
+      <div class="ranking-summary">
+        <span class="section-label">Registre des souverains</span>
+
+        <strong>{{ classement.length }} royaumes recensés</strong>
+      </div>
+
+      <div class="ranking-list">
+
+        @for (joueur of classement; track joueur.nomRoyaume) {
+
+          <article class="ranking-card">
+
+            <div class="ranking-position">
+
+              @if (joueur.niveau === 1) {
+                <span class="unranked">—</span>
+              } @else {
+                <span>#{{ joueur.position }}</span>
+              }
+
+            </div>
+
+            <div class="player-info">
+
+              <span class="player-name">
+                {{ joueur.pseudoJoueur }}
+              </span>
+
+              <span class="kingdom-name">
+                {{ joueur.nomRoyaume }}
+              </span>
+
+            </div>
+
+            <div class="kingdom-level">
+              <span class="section-label">Niveau</span>
+              <strong>{{ joueur.niveau }}</strong>
+            </div>
+
+            <div class="kingdom-stat">
+              <span>Population</span>
+              <strong>{{ joueur.population | number:'1.0-0' }}</strong>
+            </div>
+
+            <div class="kingdom-stat gold-stat">
+              <span>Or</span>
+              <strong>{{ joueur.or | number:'1.0-0' }}</strong>
+            </div>
+
+          </article>
+
+        }
+
+      </div>
+
+    }
+
+  </div>
+
+</section>

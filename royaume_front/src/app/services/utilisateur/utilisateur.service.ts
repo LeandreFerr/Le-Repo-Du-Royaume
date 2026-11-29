@@ -2,12 +2,6 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-export interface UtilisateurRequest {
-  pseudo: string;
-  email: string;
-  password: string;
-}
-
 export interface UtilisateurResponse {
   id: number;
   pseudo: string;
@@ -18,7 +12,10 @@ export interface UtilisateurResponse {
   royaumeNom: string | null;
 }
 
-
+export interface AuthResponse {
+  token: string;
+  utilisateur: UtilisateurResponse;
+}
 
 export interface InscriptionRequest {
   pseudo: string;
@@ -26,24 +23,16 @@ export interface InscriptionRequest {
   password: string;
 }
 
-
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class UtilisateurService {
 
-
-  //private apiUrl = '/api/utilisateurs';
   private apiUrl = '/api/utilisateurs';
+  private authUrl = '/api/auth';
 
   constructor(private http: HttpClient) { }
 
-  login(pseudo: string, password: string): Observable<UtilisateurResponse> {
-
-    return this.http.post<UtilisateurResponse>(
-      `${this.apiUrl}/login`,
-      { pseudo, password }
-    );
+  login(pseudo: string, password: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(this.authUrl, { pseudo, password });
   }
 
   inscrire(request: InscriptionRequest): Observable<UtilisateurResponse> {
@@ -54,11 +43,7 @@ export class UtilisateurService {
     return this.http.post<void>(`${this.apiUrl}/${id}/logout`, {});
   }
 
-
   getUtilisateurById(id: number): Observable<UtilisateurResponse> {
-    return this.http.get<UtilisateurResponse>(
-      `${this.apiUrl}/${id}`
-    );
+    return this.http.get<UtilisateurResponse>(`${this.apiUrl}/${id}`);
   }
-
 }

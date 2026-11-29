@@ -20,7 +20,7 @@
     }
 
     <h2 class="titre-menu">
-      <span class="enluminure">R</span>{{ royaumeAdverse ? royaumeAdverse.nom.slice(1) : 'oyaume adverse' }}
+      <span class="enluminure">{{ (royaumeAdverse?.nom || 'Royaume adverse').charAt(0).toUpperCase() }}</span>{{ royaumeAdverse ? royaumeAdverse.nom.slice(1) : 'oyaume adverse' }}
     </h2>
 
     @if (royaumeAdverse) {

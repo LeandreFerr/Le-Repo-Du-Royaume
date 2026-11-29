@@ -1,58 +1,51 @@
 package royaume.service;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import jakarta.transaction.Transactional;
 import royaume.dao.IDAOUtilisateur;
+import royaume.dto.request.AuthRequest;
 import royaume.dto.request.InscriptionRequest;
-import royaume.dto.request.UtilisateurRequest;
+import royaume.dto.response.AuthResponse;
 import royaume.dto.response.UtilisateurResponse;
 import royaume.model.Royaume;
 import royaume.model.Utilisateur;
 
 @Service
+@Transactional(readOnly = true)
 public class UtilisateurService {
 
     private final IDAOUtilisateur utilisateurDAO;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
-    public UtilisateurService(IDAOUtilisateur utilisateurDAO) {
+    public UtilisateurService(IDAOUtilisateur utilisateurDAO,
+                              PasswordEncoder passwordEncoder,
+                              JwtService jwtService) {
         this.utilisateurDAO = utilisateurDAO;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     @Transactional
-    public UtilisateurResponse login(UtilisateurRequest request) {
+    public AuthResponse authentifier(AuthRequest request) {
 
-        if (request.pseudo() == null || request.pseudo().isBlank()
-                || request.password() == null || request.password().isBlank()) {
-            throw new IllegalArgumentException("Identifiants obligatoires");
-        }
-
-        // Recherche par pseudo, puis par email
-        Utilisateur utilisateur = utilisateurDAO
-                .findByPseudo(request.pseudo())
+        Utilisateur utilisateur = utilisateurDAO.findByPseudo(request.pseudo())
                 .or(() -> utilisateurDAO.findByEmail(request.pseudo()))
-                .orElseThrow(() -> new RuntimeException("Identifiants incorrects"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Identifiants incorrects"));
 
-        // Vérification du mot de passe
-        if (!utilisateur.seConnecter(request.password())) {
-            throw new RuntimeException("Identifiants incorrects");
+        if (!passwordEncoder.matches(request.password(), utilisateur.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants incorrects");
         }
 
-        // Mise à jour du statut online
+        utilisateur.setOnline(true);
         utilisateurDAO.save(utilisateur);
 
-        Royaume royaume = utilisateur.getRoyaume();
-
-        return new UtilisateurResponse(
-                utilisateur.getId(),
-                utilisateur.getPseudo(),
-                utilisateur.getEmail(),
-                utilisateur.isOnline(),
-                utilisateur.isAdmin(),
-                royaume != null ? royaume.getId() : null,
-                royaume != null ? royaume.getNom() : null);
+        return new AuthResponse(jwtService.generer(utilisateur), convertirEnResponse(utilisateur));
     }
 
     @Transactional
@@ -66,47 +59,34 @@ public class UtilisateurService {
         }
 
         Utilisateur utilisateur = new Utilisateur(
-                null, request.pseudo(), request.email(), request.password(), false, false, null);
+                null, request.pseudo(), request.email(),
+                passwordEncoder.encode(request.password()), false, false, null);
 
-        Utilisateur sauvegarde = utilisateurDAO.save(utilisateur);
-
-        return new UtilisateurResponse(
-                sauvegarde.getId(), sauvegarde.getPseudo(), sauvegarde.getEmail(),
-                sauvegarde.isOnline(), sauvegarde.isAdmin(), null, null);
+        return convertirEnResponse(utilisateurDAO.save(utilisateur));
     }
 
     @Transactional
     public void logout(Integer id) {
-        Utilisateur utilisateur = utilisateurDAO.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "L'utilisateur " + id + " n'existe pas."));
+        Utilisateur utilisateur = trouverEntite(id);
         utilisateur.seDeconnecter();
         utilisateurDAO.save(utilisateur);
     }
 
-    @Transactional
     public UtilisateurResponse getUtilisateurById(Integer id) {
+        return convertirEnResponse(trouverEntite(id));
+    }
 
-        Utilisateur utilisateur = utilisateurDAO.findById(id)
-                .orElseThrow(() -> new RuntimeException("Utilisateur introuvable : " + id));
+    private Utilisateur trouverEntite(Integer id) {
+        return utilisateurDAO.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "L'utilisateur " + id + " n'existe pas."));
+    }
 
-        Royaume royaume = utilisateur.getRoyaume();
-
+    private UtilisateurResponse convertirEnResponse(Utilisateur u) {
+        Royaume royaume = u.getRoyaume();
         return new UtilisateurResponse(
-                utilisateur.getId(),
-                utilisateur.getPseudo(),
-                utilisateur.getEmail(),
-                utilisateur.isOnline(),
-                utilisateur.isAdmin(),
+                u.getId(), u.getPseudo(), u.getEmail(), u.isOnline(), u.isAdmin(),
                 royaume != null ? royaume.getId() : null,
                 royaume != null ? royaume.getNom() : null);
     }
-    /*
-     * getUtilisateurById(id: number): Observable<UtilisateurResponse> {
-     * return this.http.get<UtilisateurResponse>(
-     * `${this.apiUrl}/${id}`
-     * );
-     * }
-     */
-
 }
