@@ -1,0 +1,8 @@
+
+========== royaume_front/src/app/components/classement-royaumes/classement-royaumes.component.ts ==========
+
+========== royaume_front/src/app/components/classement-royaumes/classement-royaumes.component.html ==========
+
+========== royaume_front/src/app/components/classement-royaumes/classement-royaumes.component.css ==========
+
+========== royaume_front/src/app/services/royaume.service.ts ==========

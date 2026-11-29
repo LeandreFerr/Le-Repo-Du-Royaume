@@ -249,7 +249,7 @@ getIconeCatalogue(modele: ModeleBatiment): string {
       return '/img/buildings/mine.svg';
 
     case 'TAVERNE':
-      return '/img/buildings/taverne.svg';
+      return '/img/buildings/ferme.svg';
 
     case 'SCIERIE':
       return '/img/buildings/scierie.svg';

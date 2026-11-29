@@ -42,7 +42,7 @@ import royaume.model.batiment.BatimentFactory;
 import royaume.model.batiment.BatimentProduction;
 import royaume.model.batiment.Chateau;
 import royaume.model.batiment.Maison;
-
+import jakarta.persistence.PrePersist;
 import royaume.model.militaire.ContingentTroupe;
 import royaume.model.militaire.SessionEntrainement;
 import royaume.model.militaire.Attaque;
@@ -72,6 +72,8 @@ public class Royaume {
 	@Max(10)
 	@Column(nullable = false)
 	private int niveau = 1;
+	@Column(name = "date_atteinte_niveau")
+	private LocalDateTime dateAtteinteNiveau;
 	@PositiveOrZero
 	@Column(name = "population_disponible", nullable = false)
 	private int populationDisponible = 100;
@@ -440,7 +442,12 @@ public class Royaume {
 		populationOuvriere -= nombre;
 		populationDisponible += nombre;
 	}
-
+	@PrePersist
+protected void initialiserDateAtteinteNiveau() {
+    if (this.dateAtteinteNiveau == null) {
+        this.dateAtteinteNiveau = LocalDateTime.now();
+    }
+}
 	// =========================================================================
 	// Getters & Setters
 	// =========================================================================
@@ -486,9 +493,15 @@ public class Royaume {
 	}
 
 	public void setNiveau(int niveau) {
-		this.niveau = niveau;
-	}
 
+    if (this.niveau != niveau) {
+        this.niveau = niveau;
+        this.dateAtteinteNiveau = LocalDateTime.now();
+    }
+}
+public LocalDateTime getDateAtteinteNiveau() {
+    return dateAtteinteNiveau;
+}
 	public int getPopulationDisponible() {
 		return populationDisponible;
 	}
