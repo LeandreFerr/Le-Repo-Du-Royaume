@@ -2,11 +2,13 @@ package royaume.service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import royaume.dao.IDAOPartie;
+import royaume.dao.IDAORoyaume;
 import royaume.dao.IDAOUtilisateur;
 import royaume.dto.response.ClassementJoueurResponse;
 import royaume.model.Partie;
@@ -19,20 +21,22 @@ import royaume.model.Utilisateur;
 public class ClassementService {
 
     private final IDAOPartie partieDAO;
+    private final IDAORoyaume royaumeDAO;
     private final IDAOUtilisateur utilisateurDAO;
 
     public ClassementService(
         IDAOPartie partieDAO,
+        IDAORoyaume royaumeDAO,
         IDAOUtilisateur utilisateurDAO
     ) {
         this.partieDAO = partieDAO;
+        this.royaumeDAO = royaumeDAO;
         this.utilisateurDAO = utilisateurDAO;
     }
 
     @Transactional(readOnly = true)
     public List<ClassementJoueurResponse> obtenirClassement() {
-        // À définir : classement général toutes parties confondues.
-        return List.of();
+        return classerRoyaumes(royaumeDAO.findAll());
     }
 
     @Transactional(readOnly = true)
@@ -45,24 +49,33 @@ public class ClassementService {
                 new RuntimeException("Partie introuvable : " + partieId)
             );
 
+        return classerRoyaumes(partie.getRoyaumes());
+    }
+
+    private List<ClassementJoueurResponse> classerRoyaumes(List<Royaume> royaumes) {
         List<ClassementJoueurResponse> classement =
-            partie.getRoyaumes().stream()
-                .map(royaume -> creerLigneClassement(royaume))
+            royaumes.stream()
+                .map(royaume -> Map.entry(royaume, creerLigneClassement(royaume)))
                 .sorted(
                     Comparator.comparingInt(
-                        ClassementJoueurResponse::niveau
+                        (Map.Entry<Royaume, ClassementJoueurResponse> e) -> e.getValue().niveau()
                     ).reversed()
                     .thenComparing(
                         Comparator.comparingInt(
-                            ClassementJoueurResponse::population
+                            (Map.Entry<Royaume, ClassementJoueurResponse> e) -> e.getValue().population()
                         ).reversed()
                     )
                     .thenComparing(
                         Comparator.comparingInt(
-                            ClassementJoueurResponse::or
+                            (Map.Entry<Royaume, ClassementJoueurResponse> e) -> e.getValue().or()
                         ).reversed()
                     )
+                    .thenComparing(
+                        e -> e.getKey().getDateAtteinteNiveau(),
+                        Comparator.nullsLast(Comparator.naturalOrder())
+                    )
                 )
+                .map(Map.Entry::getValue)
                 .toList();
 
         return java.util.stream.IntStream.range(0, classement.size())
