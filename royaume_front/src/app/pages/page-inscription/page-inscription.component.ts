@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { UtilisateurService } from '../../services/utilisateur/utilisateur.service';
+import { UtilisateurService, AuthResponse } from '../../services/utilisateur/utilisateur.service';
 import { SessionService } from '../../services/session/session.service';
 
 @Component({
@@ -44,10 +44,19 @@ export class PageInscription {
     this.utilisateurService
       .inscrire({ pseudo: pseudo!, email: email!, password: password! })
       .subscribe({
-        next: (utilisateur) => {
+        next: () => {
           this.erreur = '';
-          this.session.enregistrer(utilisateur);
-          this.router.navigate(['/']);
+          // Inscription OK : connexion automatique pour obtenir le token
+          this.utilisateurService.login(pseudo!, password!).subscribe({
+            next: (reponse: AuthResponse) => {
+              this.session.enregistrer(reponse.utilisateur, reponse.token);
+              this.router.navigate(['/']);
+            },
+            error: () => {
+              // Compte créé mais connexion auto impossible : on envoie vers le login
+              this.router.navigate(['/login']);
+            }
+          });
         },
 
         error: (err: HttpErrorResponse) => {
