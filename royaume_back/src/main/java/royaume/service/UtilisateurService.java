@@ -13,7 +13,6 @@ import royaume.dto.response.AuthResponse;
 import royaume.dto.response.UtilisateurResponse;
 import royaume.model.Royaume;
 import royaume.model.Utilisateur;
-import royaume.service.JwtService;;
 
 @Service
 @Transactional(readOnly = true)

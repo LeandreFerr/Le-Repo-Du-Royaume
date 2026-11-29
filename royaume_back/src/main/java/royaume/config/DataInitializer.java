@@ -253,7 +253,7 @@ public class DataInitializer {
 					null,
 					"Demo",
 					"demo@test.fr",
-					"motdepasse123",
+					"$2b$10$u6zZTg3GfCUBaV4pf3/11e1ctnVCGk0F9sHj5QfrhI5fuPsHp4P3m",
 					false,
 					false,
 					null
