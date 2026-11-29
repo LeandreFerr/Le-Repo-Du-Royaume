@@ -31,7 +31,7 @@ public abstract class Population {
 	protected Integer id;
 	@NotBlank
 	@Size(max = 50)
-	@Column(nullable = false)
+	@Column(nullable = false, unique = true)
 	protected String nom;
 	@NotBlank
 	@Size(max = 50)
