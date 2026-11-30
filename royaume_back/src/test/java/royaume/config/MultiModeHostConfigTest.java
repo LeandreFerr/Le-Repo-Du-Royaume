@@ -16,7 +16,9 @@ import org.springframework.test.context.ActiveProfiles;
 
 import royaume.dao.IDAOPopulation;
 import royaume.dao.PalierNiveauIDAO;
+import royaume.service.AttaqueScheduler;
 import royaume.service.ChantierScheduler;
+import royaume.service.FormationScheduler;
 
 @SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @ActiveProfiles("host")
@@ -35,6 +37,8 @@ class MultiModeHostConfigTest {
     void hostProfile_devraitActiverSchedulersEtInitialiseurs() {
         assertFalse(applicationContext.getBeansOfType(SchedulingConfig.class).isEmpty());
         assertFalse(applicationContext.getBeansOfType(ChantierScheduler.class).isEmpty());
+        assertFalse(applicationContext.getBeansOfType(AttaqueScheduler.class).isEmpty());
+        assertFalse(applicationContext.getBeansOfType(FormationScheduler.class).isEmpty());
         assertFalse(applicationContext.getBeansOfType(InitialisationPaliers.class).isEmpty());
         assertFalse(applicationContext.getBeansOfType(PopulationDataInitializer.class).isEmpty());
         assertEquals(5, daoPopulation.count());

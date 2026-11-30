@@ -11,7 +11,9 @@ import org.springframework.test.context.ActiveProfiles;
 
 import royaume.dao.IDAOPopulation;
 import royaume.dao.PalierNiveauIDAO;
+import royaume.service.AttaqueScheduler;
 import royaume.service.ChantierScheduler;
+import royaume.service.FormationScheduler;
 
 @SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @ActiveProfiles("guest")
@@ -30,6 +32,8 @@ class MultiModeGuestConfigTest {
     void guestProfile_devraitDesactiverSchedulersEtInitialiseurs() {
         assertTrue(applicationContext.getBeansOfType(SchedulingConfig.class).isEmpty());
         assertTrue(applicationContext.getBeansOfType(ChantierScheduler.class).isEmpty());
+        assertTrue(applicationContext.getBeansOfType(AttaqueScheduler.class).isEmpty());
+        assertTrue(applicationContext.getBeansOfType(FormationScheduler.class).isEmpty());
         assertTrue(applicationContext.getBeansOfType(InitialisationPaliers.class).isEmpty());
         assertTrue(applicationContext.getBeansOfType(PopulationDataInitializer.class).isEmpty());
         assertEquals(0, daoPopulation.count());
