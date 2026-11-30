@@ -1,17 +1,22 @@
 package royaume.service;
 
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import royaume.dao.IDAOMarche;
 import royaume.dao.IDAOOffreMarche;
+import royaume.dao.IDAOPartie;
 import royaume.dao.IDAORoyaume;
 import royaume.dto.QuantiteRessourceDTO;
 import royaume.dto.response.OffreMarcheResponse;
 import royaume.model.Marche;
 import royaume.model.OffreMarche;
+import royaume.model.Partie;
 import royaume.model.QuantiteRessource;
 import royaume.model.Royaume;
 import royaume.model.StatutOffre;
@@ -23,22 +28,56 @@ public class MarcheService {
 	private final IDAOOffreMarche offreMarcheDAO;
 	private final IDAORoyaume royaumeDAO;
 	private final IDAOMarche marcheDAO;
+	private final IDAOPartie partieDAO;
 	
-	public MarcheService(IDAOOffreMarche offreMarcheDAO,IDAORoyaume royaumeDAO, IDAOMarche marcheDAO) {
+	public MarcheService(
+			IDAOOffreMarche offreMarcheDAO,
+			IDAORoyaume royaumeDAO,
+			IDAOMarche marcheDAO,
+			IDAOPartie partieDAO) {
 		this.royaumeDAO = royaumeDAO;
 		this.offreMarcheDAO = offreMarcheDAO;
 		this.marcheDAO = marcheDAO;
+		this.partieDAO = partieDAO;
 	}
 	
 	 // =========================================
     // RECUPERATION DU ROYAUME ET DU MARCHE PAR ID
     // =========================================
 
-    private Royaume recupererRoyaume(Integer id) {
-        return royaumeDAO.findById(id)
-            .orElseThrow(() -> new RuntimeException(
+    private Royaume recupererRoyaumePourEcriture(Integer id) {
+        return royaumeDAO.findByIdForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
                 "Royaume introuvable : " + id
             ));
+    }
+
+    private void verrouillerRoyaumesOrdonnes(Integer id1, Integer id2) {
+        if (id1.equals(id2)) {
+            recupererRoyaumePourEcriture(id1);
+            return;
+        }
+        if (id1 < id2) {
+            recupererRoyaumePourEcriture(id1);
+            recupererRoyaumePourEcriture(id2);
+        } else {
+            recupererRoyaumePourEcriture(id2);
+            recupererRoyaumePourEcriture(id1);
+        }
+    }
+
+    private void verifierMemePartie(Royaume r1, Royaume r2) {
+        Optional<Partie> p1 = partieDAO.findFirstByRoyaumeId(r1.getId());
+        Optional<Partie> p2 = partieDAO.findFirstByRoyaumeId(r2.getId());
+        if (p1.isPresent() || p2.isPresent()) {
+            if (p1.isEmpty() || p2.isEmpty() || !p1.get().getId().equals(p2.get().getId())) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Les deux royaumes doivent appartenir à la même partie."
+                );
+            }
+        }
     }
     
     private Marche recupererOuCreerMarche() {
@@ -52,13 +91,18 @@ public class MarcheService {
     // =========================================
     
     public OffreMarche publierOffre(Integer royaumeIdVendeur, QuantiteRessource aVendre, QuantiteRessource aRecevoir) {
-        Royaume vendeur = recupererRoyaume(royaumeIdVendeur);
+        Royaume vendeur = recupererRoyaumePourEcriture(royaumeIdVendeur);
         Marche marche = recupererOuCreerMarche();
         
-        OffreMarche offre = marche.publierOffre(vendeur, aVendre, aRecevoir);
-
-        
-        return offreMarcheDAO.save(offre);
+        try {
+            OffreMarche offre = marche.publierOffre(vendeur, aVendre, aRecevoir);
+            royaumeDAO.save(vendeur);
+            return offreMarcheDAO.save(offre);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
+        }
     }
 
 
@@ -96,54 +140,64 @@ public class MarcheService {
 	    return new QuantiteRessourceDTO(q.getRessource(), q.getQuantite());
 	}
 
+  @Transactional(readOnly = true)
   public OffreMarche recupererOffre(Integer id) {
     return offreMarcheDAO.findById(id)
         .orElseThrow(() ->
-            new RuntimeException("Offre introuvable : " + id)
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Offre introuvable : " + id)
         );
-}
+  }
+
+  @Transactional(readOnly = true)
+  public Integer trouverVendeurIdParOffre(Integer offreId) {
+    OffreMarche offre = recupererOffre(offreId);
+    if (offre.getVendeur() == null) {
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendeur introuvable.");
+    }
+    return offre.getVendeur().getId();
+  }
 
     
 @Transactional
 public void annulerOffre(Integer id) {
 
-    // 1. Récupérer l'offre
-    OffreMarche offre = offreMarcheDAO.findById(id)
+    // 1. Récupérer le vendeur et verrouiller dans l'ordre Royaume -> Offre
+    OffreMarche offreRef = recupererOffre(id);
+    if (offreRef.getVendeur() == null) {
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendeur introuvable.");
+    }
+    Royaume vendeur = recupererRoyaumePourEcriture(offreRef.getVendeur().getId());
+
+    OffreMarche offre = offreMarcheDAO.findByIdForUpdate(id)
         .orElseThrow(() ->
-            new RuntimeException("Offre introuvable : " + id)
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Offre introuvable : " + id)
         );
 
     // 2. Vérifier que l'offre est encore disponible
     if (offre.getStatut() != StatutOffre.DISPONIBLE) {
-        throw new RuntimeException(
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
             "Impossible d'annuler cette offre : elle n'est plus disponible."
         );
     }
 
-    // 3. Récupérer le vendeur
-    Royaume vendeur = offre.getVendeur();
-
-    if (vendeur == null) {
-        throw new RuntimeException("Vendeur introuvable.");
-    }
-
-    // 4. Récupérer les ressources proposées
+    // 3. Récupérer les ressources proposées
     QuantiteRessource ressourcesProposees = offre.getPropose();
 
     if (ressourcesProposees == null) {
-        throw new RuntimeException("Les ressources proposées sont introuvables.");
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Les ressources proposées sont introuvables.");
     }
 
-    // 5. Restituer les ressources au vendeur
+    // 4. Restituer les ressources au vendeur
     vendeur.crediterRessources(
         ressourcesProposees.getRessource(),
         ressourcesProposees.getQuantite()
     );
 
-    // 6. Passer l'offre au statut ANNULEE
+    // 5. Passer l'offre au statut ANNULEE
     offre.setStatut(StatutOffre.ANNULEE);
 
-    // 7. Sauvegarder les modifications
+    // 6. Sauvegarder les modifications
     royaumeDAO.save(vendeur);
     offreMarcheDAO.save(offre);
 }
@@ -153,87 +207,97 @@ public void annulerOffre(Integer id) {
 @Transactional
 public void accepterOffre(Integer id, Integer acheteurId) {
 
-    // 1. Récupérer l'offre
-    OffreMarche offre = offreMarcheDAO.findById(id)
-        .orElseThrow(() ->
-            new RuntimeException("Offre introuvable : " + id)
-        );
-
-    // 2. Vérifier que l'offre est disponible
-    if (offre.getStatut() != StatutOffre.DISPONIBLE) {
-        throw new RuntimeException(
-            "Cette offre n'est plus disponible."
-        );
+    // 1. Identifier vendeur et acheteur, puis verrouiller par ID croissant
+    OffreMarche offreRef = recupererOffre(id);
+    if (offreRef.getVendeur() == null) {
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendeur introuvable.");
     }
+    Integer vendeurId = offreRef.getVendeur().getId();
 
-    // 3. Récupérer le vendeur
-    Royaume vendeur = offre.getVendeur();
-
-    if (vendeur == null) {
-        throw new RuntimeException("Vendeur introuvable.");
-    }
-
-    // 4. Récupérer l'acheteur
-    Royaume acheteur = recupererRoyaume(acheteurId);
-
-    // 5. Empêcher un royaume d'accepter sa propre offre
-    if (vendeur.getId().equals(acheteur.getId())) {
-        throw new RuntimeException(
+    if (vendeurId.equals(acheteurId)) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
             "Un royaume ne peut pas accepter sa propre offre."
         );
     }
 
-    // 6. Récupérer les ressources demandées
-    QuantiteRessource demande = offre.getDemande();
+    verrouillerRoyaumesOrdonnes(vendeurId, acheteurId);
 
-    // 7. Récupérer les ressources proposées
+    OffreMarche offre = offreMarcheDAO.findByIdForUpdate(id)
+        .orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Offre introuvable : " + id)
+        );
+
+    // 2. Vérifier que l'offre est disponible
+    if (offre.getStatut() != StatutOffre.DISPONIBLE) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "Cette offre n'est plus disponible."
+        );
+    }
+
+    Royaume vendeur = offre.getVendeur();
+    Royaume acheteur = recupererRoyaumePourEcriture(acheteurId);
+
+    if (vendeur.isEnRuine() || acheteur.isEnRuine()) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "Un royaume en ruine ne peut pas commercer."
+        );
+    }
+
+    verifierMemePartie(vendeur, acheteur);
+
+    // 3. Récupérer les ressources demandées et proposées
+    QuantiteRessource demande = offre.getDemande();
     QuantiteRessource propose = offre.getPropose();
 
     if (demande == null || propose == null) {
-        throw new RuntimeException(
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
             "Les ressources de l'offre sont invalides."
         );
     }
 
-    // 8. Vérifier que l'acheteur possède suffisamment
-    // de ressources pour effectuer l'échange
+    // 4. Vérifier que l'acheteur possède suffisamment de ressources
     if (!acheteur.aAssezDeRessources(
             demande.getRessource(),
             demande.getQuantite())) {
 
-        throw new RuntimeException(
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
             "L'acheteur ne possède pas suffisamment de ressources."
         );
     }
 
-    // 9. Débiter les ressources demandées chez l'acheteur
+    // 5. Débiter les ressources demandées chez l'acheteur
     boolean debitReussi = acheteur.debiterRessources(
         demande.getRessource(),
         demande.getQuantite()
     );
 
     if (!debitReussi) {
-        throw new RuntimeException(
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
             "Impossible de débiter les ressources de l'acheteur."
         );
     }
 
-    // 10. Créditer les ressources demandées chez le vendeur
+    // 6. Créditer les ressources demandées chez le vendeur et proposées chez l'acheteur
     vendeur.crediterRessources(
         demande.getRessource(),
         demande.getQuantite()
     );
 
-    // 11. Créditer les ressources proposées chez l'acheteur
     acheteur.crediterRessources(
         propose.getRessource(),
         propose.getQuantite()
     );
 
-    // 12. Passer l'offre au statut CONCLUE
+    // 7. Passer l'offre au statut CONCLUE
     offre.setStatut(StatutOffre.CONCLUE);
 
-    // 13. Sauvegarder les royaumes et l'offre
+    // 8. Sauvegarder les royaumes et l'offre
     royaumeDAO.save(vendeur);
     royaumeDAO.save(acheteur);
     offreMarcheDAO.save(offre);

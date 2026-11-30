@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,20 +20,28 @@ import royaume.dto.response.AttaqueResponse;
 import royaume.dto.response.ContingentTroupeResponse;
 import royaume.model.militaire.StatutAttaque;
 import royaume.service.AttaqueService;
+import royaume.service.AutorisationService;
 
 @RestController
 @RequestMapping("/api/attaques")
 public class AttaqueRestController {
 
     private final AttaqueService attaqueService;
+    private final AutorisationService autorisationService;
 
-    public AttaqueRestController(AttaqueService attaqueService) {
+    public AttaqueRestController(
+            AttaqueService attaqueService,
+            AutorisationService autorisationService) {
         this.attaqueService = attaqueService;
+        this.autorisationService = autorisationService;
     }
 
     @PostMapping
     public ResponseEntity<AttaqueResponse> lancer(
-            @Valid @RequestBody LancerAttaqueRequest request) {
+            @Valid @RequestBody LancerAttaqueRequest request,
+            Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(request.attaquantId(), authentication);
 
         AttaqueResponse response = attaqueService.lancer(request);
 

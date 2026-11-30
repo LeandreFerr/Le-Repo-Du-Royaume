@@ -3,14 +3,19 @@ package royaume.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import royaume.dao.IDAOPartie;
 import royaume.dao.IDAOPropositionEchange;
 import royaume.dao.IDAORoyaume;
 import royaume.dto.QuantiteRessourceDTO;
 import royaume.dto.response.PropositionEchangeResponse;
+import royaume.model.Partie;
 import royaume.model.PropositionEchange;
 import royaume.model.QuantiteRessource;
 import royaume.model.Royaume;
@@ -25,20 +30,57 @@ public class PropositionEchangeService {
 
     private final IDAORoyaume royaumeDAO;
     private final IDAOPropositionEchange propositionEchangeDAO;
+    private final IDAOPartie partieDAO;
 
     public PropositionEchangeService(
             IDAORoyaume royaumeDAO,
-            IDAOPropositionEchange propositionEchangeDAO) {
+            IDAOPropositionEchange propositionEchangeDAO,
+            IDAOPartie partieDAO) {
 
         this.royaumeDAO = royaumeDAO;
         this.propositionEchangeDAO = propositionEchangeDAO;
+        this.partieDAO = partieDAO;
     }
 
     private Royaume recupererRoyaume(Integer id) {
         return royaumeDAO.findById(id)
             .orElseThrow(() ->
-                new RuntimeException("Royaume introuvable : " + id)
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Royaume introuvable : " + id)
             );
+    }
+
+    private Royaume recupererRoyaumePourEcriture(Integer id) {
+        return royaumeDAO.findByIdForUpdate(id)
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Royaume introuvable : " + id)
+            );
+    }
+
+    private void verrouillerRoyaumesOrdonnes(Integer id1, Integer id2) {
+        if (id1.equals(id2)) {
+            recupererRoyaumePourEcriture(id1);
+            return;
+        }
+        if (id1 < id2) {
+            recupererRoyaumePourEcriture(id1);
+            recupererRoyaumePourEcriture(id2);
+        } else {
+            recupererRoyaumePourEcriture(id2);
+            recupererRoyaumePourEcriture(id1);
+        }
+    }
+
+    private void verifierMemePartie(Royaume r1, Royaume r2) {
+        Optional<Partie> p1 = partieDAO.findFirstByRoyaumeId(r1.getId());
+        Optional<Partie> p2 = partieDAO.findFirstByRoyaumeId(r2.getId());
+        if (p1.isPresent() || p2.isPresent()) {
+            if (p1.isEmpty() || p2.isEmpty() || !p1.get().getId().equals(p2.get().getId())) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Les deux royaumes doivent appartenir à la même partie."
+                );
+            }
+        }
     }
 
     // =========================================
@@ -62,16 +104,20 @@ public class PropositionEchangeService {
         Royaume destinataire = recupererRoyaume(cibleId);
 
         if (expediteur.getId().equals(destinataire.getId())) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
                 "Un royaume ne peut pas proposer un échange à lui-même."
             );
         }
 
         if (expediteur.isEnRuine() || destinataire.isEnRuine()) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
                 "Un royaume en ruine ne peut pas effectuer d'échange."
             );
         }
+
+        verifierMemePartie(expediteur, destinataire);
 
         verifierQuantite(offerte, "offerte");
         verifierQuantite(demandee, "demandée");
@@ -79,7 +125,8 @@ public class PropositionEchangeService {
         if (!expediteur.aAssezDeRessources(
                 offerte.getRessource(),
                 offerte.getQuantite())) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
                 "Tu ne possèdes pas suffisamment de ressources pour cette proposition."
             );
         }
@@ -104,10 +151,20 @@ public class PropositionEchangeService {
                 || quantite.getRessource() == null
                 || quantite.getQuantite() <= 0) {
 
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
                 "La quantité " + nom + " est invalide."
             );
         }
+    }
+
+    @Transactional(readOnly = true)
+    public Integer trouverDestinataireIdParProposition(Integer id) {
+        PropositionEchange proposition = propositionEchangeDAO.findById(id)
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposition introuvable : " + id)
+            );
+        return proposition.getDestinataire().getId();
     }
 
     // =========================================
@@ -168,13 +225,21 @@ public class PropositionEchangeService {
 
 public PropositionEchange accepterProposition(Integer id) {
 
-    PropositionEchange proposition = propositionEchangeDAO.findById(id)
+    PropositionEchange propRef = propositionEchangeDAO.findById(id)
         .orElseThrow(() ->
-            new RuntimeException("Proposition introuvable : " + id)
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposition introuvable : " + id)
+        );
+
+    verrouillerRoyaumesOrdonnes(propRef.getExpediteur().getId(), propRef.getDestinataire().getId());
+
+    PropositionEchange proposition = propositionEchangeDAO.findByIdForUpdate(id)
+        .orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposition introuvable : " + id)
         );
 
     if (proposition.getStatut() != StatutEchange.EN_ATTENTE) {
-        throw new RuntimeException(
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
             "Cette proposition n'est plus en attente."
         );
     }
@@ -182,11 +247,14 @@ public PropositionEchange accepterProposition(Integer id) {
     proposition.accepter();
 
     if (proposition.getStatut() != StatutEchange.ACCEPTE) {
-        throw new RuntimeException(
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
             "Impossible d'effectuer cet échange. Vérifiez les ressources disponibles."
         );
     }
 
+    royaumeDAO.save(proposition.getExpediteur());
+    royaumeDAO.save(proposition.getDestinataire());
     return propositionEchangeDAO.save(proposition);
 }
 
@@ -197,13 +265,14 @@ public PropositionEchange accepterProposition(Integer id) {
 
 public PropositionEchange refuserProposition(Integer id) {
 
-    PropositionEchange proposition = propositionEchangeDAO.findById(id)
+    PropositionEchange proposition = propositionEchangeDAO.findByIdForUpdate(id)
         .orElseThrow(() ->
-            new RuntimeException("Proposition introuvable : " + id)
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposition introuvable : " + id)
         );
 
     if (proposition.getStatut() != StatutEchange.EN_ATTENTE) {
-        throw new RuntimeException(
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
             "Cette proposition n'est plus en attente."
         );
     }

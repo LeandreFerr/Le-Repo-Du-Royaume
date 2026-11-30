@@ -88,7 +88,11 @@ public class PartieService {
         Partie partie = daoPartie.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "La partie id=" + id + " n'existe pas."));
-        partie.setStatut(StatutPartie.EN_COURS);
+        try {
+            partie.demarrer();
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
+        }
         partie = daoPartie.save(partie);
         return convertirEnResponse(partie);
     }

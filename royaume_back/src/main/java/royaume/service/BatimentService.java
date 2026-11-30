@@ -6,9 +6,8 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import jakarta.transaction.Transactional;
 
 import royaume.dao.IDAOBatiment;
 import royaume.dao.IDAOChantierConstruction;
@@ -62,6 +61,90 @@ public class BatimentService {
             ));
     }
 
+    private Royaume recupererRoyaumePourEcriture(Integer id) {
+
+        return royaumeDAO.findByIdForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Royaume introuvable : " + id
+            ));
+    }
+
+    @Transactional(readOnly = true)
+    public Integer trouverRoyaumeIdParBatiment(Integer batimentId) {
+        Batiment batiment = trouverParId(batimentId);
+        return batiment.getRoyaume().getId();
+    }
+
+    private ModeleBatimentResponse getModeleProduction(Ressource typeRessource) {
+        if (typeRessource == null) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Le type de ressource est obligatoire."
+            );
+        }
+        return switch (typeRessource) {
+            case OR -> creerModeleMine();
+            case NOURRITURE -> creerModeleTaverne();
+            case BOIS -> creerModeleScierie();
+            case PIERRE -> creerModeleCarriere();
+        };
+    }
+
+    private void verifierEtDebiterConstruction(
+            Royaume royaume,
+            ModeleBatimentResponse modele,
+            int ouvriers) {
+
+        if (royaume.estEnRuine()) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Un royaume en ruine ne peut pas construire de bâtiment."
+            );
+        }
+
+        if (royaume.getNiveau() < modele.niveauRoyaumeRequis()) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Niveau de royaume insuffisant (requis : " + modele.niveauRoyaumeRequis() + ")."
+            );
+        }
+
+        if (ouvriers < modele.ouvriersMinimum()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Il faut au moins " + modele.ouvriersMinimum()
+                    + " ouvrier(s) pour construire ce bâtiment."
+            );
+        }
+
+        if (royaume.getPopulationDisponible() < ouvriers) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Population disponible insuffisante."
+            );
+        }
+
+        for (QuantiteRessourceDTO cout : modele.coutConstruction()) {
+            if (!royaume.aAssezDeRessources(cout.ressource(), cout.quantite())) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Ressources insuffisantes : " + cout.ressource()
+                        + " (requis : " + cout.quantite() + ")."
+                );
+            }
+        }
+
+        for (QuantiteRessourceDTO cout : modele.coutConstruction()) {
+            if (cout.quantite() > 0 && !royaume.debiterRessources(cout.ressource(), cout.quantite())) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Impossible de débiter la ressource : " + cout.ressource()
+                );
+            }
+        }
+    }
+
     // =========================================
     // CHATEAU INITIAL
     // =========================================
@@ -90,7 +173,10 @@ public Maison creerMaison(
         String nom,
         int ouvriers) {
 
-    Royaume royaume = recupererRoyaume(royaumeId);
+    Royaume royaume = recupererRoyaumePourEcriture(royaumeId);
+    ModeleBatimentResponse modele = creerModeleMaison();
+
+    verifierEtDebiterConstruction(royaume, modele, ouvriers);
 
     // Générer automatiquement le nom
     String nomMaison = genererNomMaison(royaumeId);
@@ -99,17 +185,19 @@ public Maison creerMaison(
         royaume,
         id,
         nomMaison,
+        modele.ouvriersMinimum(),
         ouvriers
     );
 
-    // Sauvegarder la maison
+    // Sauvegarder la maison et le royaume (stocks & population)
     Maison maisonEnregistree = batimentDAO.save(maison);
+    royaumeDAO.save(royaume);
 
-    // Sauvegarder son chantier
+    // Sauvegarder son chantier si non déjà persisté par cascade
     ChantierConstruction chantier =
         maisonEnregistree.getChantier();
 
-    if (chantier != null) {
+    if (chantier != null && chantier.getId() == null) {
         chantierDAO.save(chantier);
     }
 
@@ -129,37 +217,44 @@ public Maison creerMaison(
             int productionBaseHeure,
             int ouvriers) {
 
-        Royaume royaume = recupererRoyaume(royaumeId);
+        Royaume royaume = recupererRoyaumePourEcriture(royaumeId);
 
-        return batimentDAO
-            .findByRoyaume_IdAndTypeRessource(
-                royaumeId, typeRessource
-            )
-            .orElseGet(() -> {
+        if (batimentDAO.findByRoyaume_IdAndTypeRessource(royaumeId, typeRessource).isPresent()) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Un bâtiment produit déjà cette ressource dans ce royaume."
+            );
+        }
 
-                BatimentProduction batiment =
-                    BatimentFactory.creerBatimentProduction(
-                        royaume,
-                        id,
-                        nom,
-                        pointsDeVie,
-                        typeRessource,
-                        productionBaseHeure,
-                        ouvriers
-                    );
+        ModeleBatimentResponse modele = getModeleProduction(typeRessource);
+        verifierEtDebiterConstruction(royaume, modele, ouvriers);
 
-                BatimentProduction enregistre =
-                    batimentDAO.save(batiment);
+        String nomBatiment = (nom != null && !nom.isBlank()) ? nom.trim() : modele.nom();
 
-                ChantierConstruction chantier =
-                    enregistre.getChantier();
+        BatimentProduction batiment =
+            BatimentFactory.creerBatimentProduction(
+                royaume,
+                id,
+                nomBatiment,
+                modele.pointsDeVie(),
+                typeRessource,
+                modele.productionBaseHeure(),
+                modele.ouvriersMinimum(),
+                ouvriers
+            );
 
-                if (chantier != null) {
-                    chantierDAO.save(chantier);
-                }
+        BatimentProduction enregistre =
+            batimentDAO.save(batiment);
+        royaumeDAO.save(royaume);
 
-                return enregistre;
-            });
+        ChantierConstruction chantier =
+            enregistre.getChantier();
+
+        if (chantier != null && chantier.getId() == null) {
+            chantierDAO.save(chantier);
+        }
+
+        return enregistre;
     }
 
 private String genererNomMaison(Integer royaumeId) {
@@ -221,32 +316,38 @@ private String convertirEnLettres(long nombre) {
 
         Batiment batiment = trouverParId(batimentId);
 
-        Royaume royaume = batiment.getRoyaume();
-
-        if (royaume == null) {
+        if (batiment.getRoyaume() == null) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "Royaume du bâtiment introuvable."
             );
         }
 
-        batiment.ameliorer(ouvriersAssignes, royaume);
+        Royaume royaume = recupererRoyaumePourEcriture(batiment.getRoyaume().getId());
 
-        return batiment;
+        if (royaume.estEnRuine()) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Un royaume en ruine ne peut pas améliorer de bâtiment."
+            );
+        }
+
+        try {
+            batiment.ameliorer(ouvriersAssignes, royaume);
+            royaumeDAO.save(royaume);
+            return batimentDAO.save(batiment);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
+        }
     }
 
     public BatimentResponse ameliorer(
             Integer batimentId,
             int ouvriers) {
 
-        Batiment batiment = recupererBatiment(batimentId);
-
-        batiment.ameliorer(
-            ouvriers,
-            batiment.getRoyaume()
-        );
-
-        return convertirEnResponse(batiment);
+        return convertirEnResponse(ameliorerBatiment(batimentId, ouvriers));
     }
 
     // =========================================
@@ -260,18 +361,31 @@ private String convertirEnLettres(long nombre) {
 
         Batiment batiment = trouverParId(batimentId);
 
-        Royaume royaume = batiment.getRoyaume();
-
-        if (royaume == null) {
+        if (batiment.getRoyaume() == null) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "Royaume du bâtiment introuvable."
             );
         }
 
-        batiment.reparer(montant, ouvriersAssignes, royaume);
+        Royaume royaume = recupererRoyaumePourEcriture(batiment.getRoyaume().getId());
 
-        return batiment;
+        if (royaume.estEnRuine()) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Un royaume en ruine ne peut pas réparer de bâtiment."
+            );
+        }
+
+        try {
+            batiment.reparer(montant, ouvriersAssignes, royaume);
+            royaumeDAO.save(royaume);
+            return batimentDAO.save(batiment);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
+        }
     }
 
     public BatimentResponse reparer(
@@ -279,15 +393,7 @@ private String convertirEnLettres(long nombre) {
             int montant,
             int ouvriers) {
 
-        Batiment batiment = recupererBatiment(batimentId);
-
-        batiment.reparer(
-            montant,
-            ouvriers,
-            batiment.getRoyaume()
-        );
-
-        return convertirEnResponse(batiment);
+        return convertirEnResponse(reparerBatiment(batimentId, montant, ouvriers));
     }
 
     // =========================================
@@ -545,8 +651,7 @@ private String convertirEnLettres(long nombre) {
             );
         }
 
-        int niveauChateauRequis =
-            chateau.getNiveauPalierDebloque();
+        int niveauChateauRequis = niveauSuivant;
 
         return new AmeliorationBatimentResponse(
             batiment.getId(),

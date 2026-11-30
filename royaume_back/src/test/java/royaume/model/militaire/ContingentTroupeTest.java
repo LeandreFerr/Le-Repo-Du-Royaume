@@ -95,5 +95,15 @@ class ContingentTroupeTest {
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("quantite")));
     }
 
+    @Test
+    void equalsEtHashCode_comparentTypeEtQuantite() {
+        ContingentTroupe a = new ContingentTroupe(TypeTroupe.ARCHER, 10);
+        ContingentTroupe b = new ContingentTroupe(TypeTroupe.ARCHER, 10);
+        ContingentTroupe c = new ContingentTroupe(TypeTroupe.ARCHER, 15);
+
+        assertEquals(a, b);
+        assertEquals(a.hashCode(), b.hashCode());
+        assertNotEquals(a, c);
+    }
 
 }

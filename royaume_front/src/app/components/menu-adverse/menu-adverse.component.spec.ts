@@ -31,16 +31,7 @@ describe('MenuAdverseComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
 
-    const userReq = httpMock.expectOne('/api/utilisateurs/25');
-    userReq.flush({
-      id: 25,
-      pseudo: 'ReineKat',
-      email: 'kat@test.fr',
-      online: true,
-      admin: false,
-      royaumeId: 9,
-      royaumeNom: 'Val-Enchante',
-    });
+    httpMock.expectNone('/api/utilisateurs/25');
   });
 
   afterEach(() => {

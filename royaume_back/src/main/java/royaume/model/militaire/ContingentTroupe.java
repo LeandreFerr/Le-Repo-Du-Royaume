@@ -1,5 +1,7 @@
 package royaume.model.militaire;
 
+import java.util.Objects;
+
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -32,4 +34,16 @@ public class ContingentTroupe {
 
     public TypeTroupe getType() { return type; }
     public int getQuantite() { return quantite; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ContingentTroupe that)) return false;
+        return quantite == that.quantite && type == that.type;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(type, quantite);
+    }
 }

@@ -3,6 +3,9 @@ package royaume.model.batiment;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -19,6 +22,9 @@ import royaume.model.Royaume;
 @Entity
 @Table(name = "chantier")
 public class ChantierConstruction {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(ChantierConstruction.class);
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
@@ -290,7 +296,18 @@ public class ChantierConstruction {
         
         // Restituer les ouvriers au royaume : 
         
-        royaume.libererOuvriers(ouvriersAssignes);
+        if (ouvriersAssignes > 0) {
+            int aLiberer = Math.min(ouvriersAssignes, royaume.getPopulationOuvriere());
+            if (aLiberer < ouvriersAssignes) {
+                LOGGER.warn(
+                    "Désynchronisation populationOuvriere détectée sur le chantier id={} (royaume id={}): ouvriersAssignes={}, populationOuvriere={}. Libération défensive de {}.",
+                    id, royaume.getId(), ouvriersAssignes, royaume.getPopulationOuvriere(), aLiberer
+                );
+            }
+            if (aLiberer > 0) {
+                royaume.libererOuvriers(aLiberer);
+            }
+        }
 
         ouvriersAssignes = 0;
 
@@ -305,9 +322,7 @@ public class ChantierConstruction {
       
         
         batiment.setEnConstruction(false);    // --> Simili :  termine = true;
-        if (batiment instanceof Maison maison) {
-            maison.actualiserBonus(royaume);
-        }
+        batiment.apresFinalisationChantier(royaume);
     }
     
     // ---------------- GETTERS / SETTERS ----------------

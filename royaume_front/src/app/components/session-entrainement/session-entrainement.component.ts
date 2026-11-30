@@ -1,8 +1,9 @@
-import { ChangeDetectorRef, Component, Input, OnInit, inject} from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { SessionEntrainementService } from '../../services/attaque/entrainement.service';
 import { Royaume } from '../../models/royaume.model';
+import { normaliserDateUtc, parseDateUtcMs } from '../../utils/date-utc.util';
 
 @Component({
   imports: [CommonModule, FormsModule],
@@ -11,11 +12,14 @@ import { Royaume } from '../../models/royaume.model';
   styleUrl: './session-entrainement.component.css',
   templateUrl: './session-entrainement.component.html',
 })
-export class SessionEntrainement implements OnInit{
+export class SessionEntrainement implements OnInit, OnDestroy {
   private entrainementService = inject(SessionEntrainementService);
   private cdr = inject(ChangeDetectorRef);
   
   @Input({ required: true }) royaume!: Royaume;
+  @Output() royaumeModifie = new EventEmitter<void>();
+
+  private intervalleSessions?: ReturnType<typeof setInterval>;
 
   typesTroupes = [
     { code: 'ARCHER', label: 'Archers', image: 'assets/imago/archer.png' },
@@ -42,6 +46,29 @@ export class SessionEntrainement implements OnInit{
 
   ngOnInit(): void {
     this.chargerDonnees();
+    this.intervalleSessions = setInterval(() => {
+      if (
+        !this.chargement &&
+        !this.actionEnCours &&
+        this.sessionsEnCours.some((s) => {
+          const finMs = parseDateUtcMs(s?.dateFinPrevue);
+          return Number.isFinite(finMs) && finMs <= Date.now();
+        })
+      ) {
+        this.chargerDonnees();
+        this.royaumeModifie.emit();
+      }
+    }, 5000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.intervalleSessions) {
+      clearInterval(this.intervalleSessions);
+    }
+  }
+
+  normaliserDate(date: string | null | undefined): string {
+    return normaliserDateUtc(date);
   }
 
   get populationDisponible(): number {
@@ -137,6 +164,7 @@ export class SessionEntrainement implements OnInit{
 
         this.message = `Entraînement lancé : ${quantite} ${type}.`;
         this.actionEnCours = false;
+        this.royaumeModifie.emit();
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -150,7 +178,12 @@ export class SessionEntrainement implements OnInit{
     });
   }
 get populationTotale(): number {
-    return this.populationDisponible + this.populationEnEntrainement + this.populationMilitaire;
+    return (
+      this.populationDisponible +
+      (this.royaume?.populationOuvriere ?? 0) +
+      this.populationEnEntrainement +
+      this.populationMilitaire
+    );
   }
 
   getMaxPourType(type: string): number {

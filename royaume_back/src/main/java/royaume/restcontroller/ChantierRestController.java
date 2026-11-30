@@ -4,11 +4,13 @@ package royaume.restcontroller;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.constraints.Positive;
 import royaume.dto.response.ChantierConstructionResponse;
+import royaume.service.AutorisationService;
 import royaume.service.ChantierService;
 
 @RestController
@@ -17,9 +19,13 @@ import royaume.service.ChantierService;
 public class ChantierRestController {
 
     private final ChantierService chantierService;
+    private final AutorisationService autorisationService;
 
-    public ChantierRestController(ChantierService chantierService) {
+    public ChantierRestController(
+            ChantierService chantierService,
+            AutorisationService autorisationService) {
         this.chantierService = chantierService;
+        this.autorisationService = autorisationService;
     }
 
     @GetMapping
@@ -55,7 +61,13 @@ public class ChantierRestController {
     public ResponseEntity<ChantierConstructionResponse>
             ajouterOuvriers(
                 @PathVariable @Positive Integer id,
-                @RequestParam @Positive int nombre) {
+                @RequestParam @Positive int nombre,
+                Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(
+            chantierService.trouverRoyaumeIdParChantier(id),
+            authentication
+        );
 
         return ResponseEntity.ok(
             chantierService.ajouterOuvriers(id, nombre)
@@ -66,7 +78,13 @@ public class ChantierRestController {
     public ResponseEntity<ChantierConstructionResponse>
             retirerOuvriers(
                 @PathVariable @Positive Integer id,
-                @RequestParam @Positive int nombre) {
+                @RequestParam @Positive int nombre,
+                Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(
+            chantierService.trouverRoyaumeIdParChantier(id),
+            authentication
+        );
 
         return ResponseEntity.ok(
             chantierService.retirerOuvriers(id, nombre)

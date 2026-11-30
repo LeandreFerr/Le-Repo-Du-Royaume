@@ -28,7 +28,14 @@
           @for (attaque of attaquesEnCours(); track attaque.id) {
             <article class="carte-attaque">
               <div class="carte-entete">
-                <span class="numero">Campagne #{{ attaque.id }}</span>
+                <span class="numero">
+                  Campagne #{{ attaque.id }}
+                  @if (estAttaqueEntrante(attaque)) {
+                    — ⚠️ Attaque entrante
+                  } @else {
+                    — Expédition sortante
+                  }
+                </span>
                 <span
                   class="statut"
                   [class.statut-aller]="attaque.statut === 'ALLER'"
@@ -69,16 +76,16 @@
                 <div class="bloc-dates">
                   <div>
                     <span class="legende">DÉPART :</span>
-                    <span class="valeur-date">{{ attaque.dateDepart | date:'dd/MM/yyyy HH:mm' }}</span>
+                    <span class="valeur-date">{{ normaliserDate(attaque.dateDepart) | date:'dd/MM/yyyy HH:mm' }}</span>
                   </div>
                   <div>
                     <span class="legende">IMPACT PRÉVU :</span>
-                    <span class="valeur-date">{{ attaque.dateImpact | date:'dd/MM/yyyy HH:mm' }}</span>
+                    <span class="valeur-date">{{ normaliserDate(attaque.dateImpact) | date:'dd/MM/yyyy HH:mm' }}</span>
                   </div>
                   @if (attaque.dateRetourPrevue) {
                     <div>
                       <span class="legende">RETOUR PRÉVU :</span>
-                      <span class="valeur-date">{{ attaque.dateRetourPrevue | date:'dd/MM/yyyy HH:mm' }}</span>
+                      <span class="valeur-date">{{ normaliserDate(attaque.dateRetourPrevue) | date:'dd/MM/yyyy HH:mm' }}</span>
                     </div>
                   }
                 </div>
@@ -155,11 +162,11 @@
                 <div class="bloc-dates">
                   <div>
                     <span class="legende">DÉPART :</span>
-                    <span class="valeur-date">{{ attaque.dateDepart | date:'dd/MM/yyyy HH:mm' }}</span>
+                    <span class="valeur-date">{{ normaliserDate(attaque.dateDepart) | date:'dd/MM/yyyy HH:mm' }}</span>
                   </div>
                   <div>
                     <span class="legende">IMPACT :</span>
-                    <span class="valeur-date">{{ attaque.dateImpact | date:'dd/MM/yyyy HH:mm' }}</span>
+                    <span class="valeur-date">{{ normaliserDate(attaque.dateImpact) | date:'dd/MM/yyyy HH:mm' }}</span>
                   </div>
                 </div>
               </div>

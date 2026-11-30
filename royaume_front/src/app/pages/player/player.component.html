@@ -251,8 +251,19 @@
       </app-carte-royaume>
     }
 
+    <!-- BANDEAU PARTIE TERMINÉE -->
+    @if (partie && partie.statut === 'TERMINEE') {
+      <div class="partie-status-pill partie-terminee-banner" data-testid="partie-terminee-banner">
+        <span>🏆 <strong>Partie terminée</strong></span>
+        @if (partie.vainqueurPseudo) {
+          <span>· Vainqueur : <strong>{{ partie.vainqueurPseudo }}</strong></span>
+        }
+        <span>· {{ libelleVictoire }}</span>
+      </div>
+    }
+
     <!-- BANDEAU PARTIE EN COURS -->
-    @if (partie && !estEnAttente && !salleChateauOuverte) {
+    @if (partie && !estEnAttente && partie.statut !== 'TERMINEE' && !salleChateauOuverte) {
       <div class="partie-status-pill" data-testid="partie-en-cours-badge">
         <span>⚔️ <strong>{{ partie.nom }}</strong></span>
         <span>· {{ archetypeLabel }}</span>
@@ -333,9 +344,13 @@
           }
 
           <footer class="waiting-footer">
-            @if (estPartieComplete) {
+            @if (peutDemarrerPartie) {
               <p class="waiting-ready-msg">
-                Toutes les places sont remplies ! N'importe quel joueur peut lancer la partie.
+                @if (estPartieComplete) {
+                  Toutes les places sont remplies ! N'importe quel joueur peut lancer la partie.
+                } @else {
+                  {{ partie.royaumes.length }} / {{ partie.maxJoueurs }} joueurs prêts — vous pouvez démarrer dès maintenant ou attendre {{ placesRestantes }} joueur(s) de plus.
+                }
               </p>
               <button
                 type="button"
@@ -375,20 +390,24 @@
 
   @if (!estEnAttente && activePage === 'batiments' && royaume) {
     <app-kingdom-buildings
-      [royaume]="royaume">
+      [royaume]="royaume"
+      [vitesseJeu]="partie?.vitesseJeu ?? 1"
+      (royaumeModifie)="onRoyaumeModifie()">
     </app-kingdom-buildings>
   }
 
   @if (!estEnAttente && activePage === 'entrainement' && royaume) {
     <app-session-entrainement
-      [royaume]="royaume">
+      [royaume]="royaume"
+      (royaumeModifie)="onRoyaumeModifie()">
     </app-session-entrainement>
   }
 
   @if (!estEnAttente && activePage === 'diplomatie' && royaume) {
     <app-evenements-reception
       class="player-evenements-panel"
-      [destinataireId]="royaumeId">
+      [destinataireId]="royaumeId"
+      (royaumeModifie)="onRoyaumeModifie()">
     </app-evenements-reception>
   }
   @if (

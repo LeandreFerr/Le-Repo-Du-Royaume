@@ -143,6 +143,13 @@ class PartieServiceTest {
     void demarrer_devraitPasserStatutEnCours() {
         Partie partie = new Partie("P1", 1.0, 2);
         partie.setId(1);
+        royaume.model.Royaume r1 = new royaume.model.Royaume();
+        r1.setId(1);
+        royaume.model.Royaume r2 = new royaume.model.Royaume();
+        r2.setId(2);
+        partie.inscrireRoyaume(r1);
+        partie.inscrireRoyaume(r2);
+
         when(daoPartie.findById(1)).thenReturn(Optional.of(partie));
         when(daoPartie.save(partie)).thenReturn(partie);
 
@@ -150,6 +157,22 @@ class PartieServiceTest {
 
         assertEquals(StatutPartie.EN_COURS, response.statut());
         verify(daoPartie).save(partie);
+    }
+
+    @Test
+    void demarrer_devraitLever409_quandMoinsDeDeuxRoyaumes() {
+        Partie partie = new Partie("P1", 1.0, 2);
+        partie.setId(1);
+        royaume.model.Royaume r1 = new royaume.model.Royaume();
+        r1.setId(1);
+        partie.inscrireRoyaume(r1);
+        when(daoPartie.findById(1)).thenReturn(Optional.of(partie));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> partieService.demarrer(1));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(daoPartie, never()).save(any());
     }
 
     @Test

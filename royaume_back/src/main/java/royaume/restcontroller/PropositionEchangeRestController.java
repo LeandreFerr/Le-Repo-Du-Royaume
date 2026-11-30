@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +17,7 @@ import royaume.dto.request.PropositionEchangeRequest;
 import royaume.dto.response.PropositionEchangeResponse;
 import royaume.model.PropositionEchange;
 import royaume.model.QuantiteRessource;
+import royaume.service.AutorisationService;
 import royaume.service.PropositionEchangeService;
 
 @RestController
@@ -23,11 +25,14 @@ import royaume.service.PropositionEchangeService;
 public class PropositionEchangeRestController {
 
     private final PropositionEchangeService propositionService;
+    private final AutorisationService autorisationService;
 
     public PropositionEchangeRestController(
-            PropositionEchangeService propositionService) {
+            PropositionEchangeService propositionService,
+            AutorisationService autorisationService) {
 
         this.propositionService = propositionService;
+        this.autorisationService = autorisationService;
     }
 
     // =========================================
@@ -36,7 +41,10 @@ public class PropositionEchangeRestController {
 
     @PostMapping
 public ResponseEntity<PropositionEchangeResponse> creerProposition(
-        @RequestBody PropositionEchangeRequest request) {
+        @RequestBody PropositionEchangeRequest request,
+        Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(request.expediteurId(), authentication);
 
         QuantiteRessource offerte = new QuantiteRessource(
             request.offerte().quantite(),
@@ -82,7 +90,13 @@ public ResponseEntity<PropositionEchangeResponse> creerProposition(
 
 @PatchMapping("/{id}/accepter")
 public ResponseEntity<PropositionEchangeResponse> accepter(
-        @PathVariable Integer id) {
+        @PathVariable Integer id,
+        Authentication authentication) {
+
+    autorisationService.verifierProprietaireRoyaume(
+        propositionService.trouverDestinataireIdParProposition(id),
+        authentication
+    );
 
     PropositionEchange proposition =
         propositionService.accepterProposition(id);
@@ -99,7 +113,13 @@ public ResponseEntity<PropositionEchangeResponse> accepter(
 
 @PatchMapping("/{id}/refuser")
 public ResponseEntity<PropositionEchangeResponse> refuser(
-        @PathVariable Integer id) {
+        @PathVariable Integer id,
+        Authentication authentication) {
+
+    autorisationService.verifierProprietaireRoyaume(
+        propositionService.trouverDestinataireIdParProposition(id),
+        authentication
+    );
 
     PropositionEchange proposition =
         propositionService.refuserProposition(id);
