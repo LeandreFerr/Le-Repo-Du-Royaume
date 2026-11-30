@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { AttaqueService, ContingentTroupeResponse } from '../../services/attaque/attaque.service';
@@ -14,6 +14,7 @@ import { AttaqueService, ContingentTroupeResponse } from '../../services/attaque
 export class AttaqueAdverse implements OnInit {
   @Input({ required: true }) attaquantId!: number;
   @Input({ required: true }) defenseurId!: number;
+  @Output() attaqueLancee = new EventEmitter<void>();
 
  troupes = {
   ARCHER: 0,
@@ -159,6 +160,7 @@ ngOnInit(): void {
   this.cdr.detectChanges();
 
   this.chargerTroupesDisponibles();
+  this.attaqueLancee.emit();
       },
 
       error: (err) => {

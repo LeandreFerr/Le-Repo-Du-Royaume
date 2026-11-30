@@ -105,13 +105,10 @@ export class MenuAdverseComponent implements OnInit, OnChanges {
       this.defenseurId = this.royaumeAdverse.id;
       this.pseudoAdverse =
         this.royaumeAdverse.pseudoJoueur || this.royaumeAdverse.nom;
-      if (this.royaumeAdverse.utilisateurId) {
-        this.idAdverse = this.royaumeAdverse.utilisateurId;
-        this.chargerUtilisateurAdverse();
-      } else {
-        this.utilisateurAdverse = null;
-        this.idAdverse = 0;
-      }
+      this.utilisateurAdverse = null;
+      this.idAdverse = this.royaumeAdverse.utilisateurId ?? 0;
+      this.chargementAdverse = false;
+      this.erreurAdverse = '';
     } else {
       this.chargerUtilisateurAdverse();
     }

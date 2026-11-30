@@ -310,6 +310,7 @@
       <app-attaque-adverse
         [attaquantId]="attaquantId"
         [defenseurId]="defenseurId"
+        (attaqueLancee)="actionEffectuee.emit()"
       ></app-attaque-adverse>
     }
 

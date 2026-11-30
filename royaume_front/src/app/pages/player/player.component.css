@@ -525,3 +525,9 @@ app-carte-royaume {
   overflow-x: hidden;
   box-sizing: border-box;
 }
+
+.partie-terminee-banner {
+  border-color: #fbbf24;
+  background: rgba(120, 53, 15, 0.92);
+  color: #fef3c7;
+}

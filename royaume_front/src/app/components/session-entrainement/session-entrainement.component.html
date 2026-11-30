@@ -131,8 +131,8 @@
               <div>
                 <p>
                   <strong>{{ session.quantite }} × {{ session.typeTroupe }}</strong><br>
-                  Début : {{ session.dateDebut | date:'dd/MM/yyyy HH:mm' }}<br>
-                  Fin prévue : {{ session.dateFinPrevue | date:'dd/MM/yyyy HH:mm' }}
+                  Début : {{ normaliserDate(session.dateDebut) | date:'dd/MM/yyyy HH:mm' }}<br>
+                  Fin prévue : {{ normaliserDate(session.dateFinPrevue) | date:'dd/MM/yyyy HH:mm' }}
                 </p>
               </div>
             } @empty {
@@ -146,8 +146,8 @@
               <div>
                 <p>
                   <strong>{{ session.quantite }} × {{ session.typeTroupe }}</strong><br>
-                  Début : {{ session.dateDebut | date:'dd/MM/yyyy HH:mm' }}<br>
-                  Fin prévue : {{ session.dateFinPrevue | date:'dd/MM/yyyy HH:mm' }}
+                  Début : {{ normaliserDate(session.dateDebut) | date:'dd/MM/yyyy HH:mm' }}<br>
+                  Fin prévue : {{ normaliserDate(session.dateFinPrevue) | date:'dd/MM/yyyy HH:mm' }}
                 </p>
               </div>
             } @empty {

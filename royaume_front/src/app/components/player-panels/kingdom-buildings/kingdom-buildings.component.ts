@@ -1,6 +1,8 @@
 import {
   Component,
+  EventEmitter,
   Input,
+  Output,
   inject,
   OnInit,
   OnChanges,
@@ -10,6 +12,7 @@ import {
 } from '@angular/core';
 
 import { DecimalPipe } from '@angular/common';
+import { parseDateUtcMs } from '../../../utils/date-utc.util';
 
 import { Royaume } from '../../../models/royaume.model';
 import { Batiment, TypeBatiment } from '../../../models/batiment.model';
@@ -38,6 +41,7 @@ import {
 export class KingdomBuildingsComponent implements OnInit, OnChanges, OnDestroy {
 
   @Input({ required: true }) royaume!: Royaume;
+  @Output() royaumeModifie = new EventEmitter<void>();
 
   private readonly royaumeService = inject(RoyaumeService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -733,11 +737,7 @@ private constructionEchouee(erreur: any): void {
   // ========================================
 
   private parseUtcDateMs(value: string): number {
-    if (!value) {
-      return Number.NaN;
-    }
-    const hasOffset = /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(value);
-    return new Date(hasOffset ? value : `${value}Z`).getTime();
+    return parseDateUtcMs(value);
   }
 
   getProgressionChantier(chantier: ChantierConstructionResponse ): number {
@@ -872,9 +872,6 @@ private constructionEchouee(erreur: any): void {
   const chateau = this.royaume.batiments.find(
     batiment => batiment.type === TypeBatiment.CHATEAU
   );
-
-  console.log('OBJET CHATEAU COMPLET :', chateau);
-  console.log('PROPRIETES CHATEAU :', Object.keys(chateau ?? {}));
 
   return chateau?.niveauPalierDebloque ?? 0;
 }
@@ -1498,6 +1495,7 @@ private rafraichirRoyaume(): void {
       this.rafraichissementEnCours = false;
 
       this.chargerChantiers();
+      this.royaumeModifie.emit();
 
       this.cdr.detectChanges();
 
