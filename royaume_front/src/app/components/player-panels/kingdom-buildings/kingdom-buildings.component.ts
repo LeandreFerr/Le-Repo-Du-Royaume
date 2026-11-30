@@ -799,7 +799,15 @@ private constructionEchouee(erreur: any): void {
   }
 
   getProductionPopulationMaison(batiment: Batiment): number {
-    return (this.royaume?.populationDisponible ?? 0) * (batiment.bonusPropre ?? 0) * this.vitesseEffective;
+    const popTotale =
+      (this.royaume?.populationDisponible ?? 0) +
+      (this.royaume?.populationOuvriere ?? 0) +
+      (this.royaume?.populationEnEntrainement ?? 0) +
+      (this.royaume?.populationMilitaire ?? 0);
+    if (popTotale <= 0) {
+      return 0;
+    }
+    return 100 * (batiment.bonusPropre ?? 0) * this.vitesseEffective;
   }
 
   // ========================================

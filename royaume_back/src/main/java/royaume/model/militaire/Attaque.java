@@ -130,9 +130,10 @@ public class Attaque {
     }
 
     public int calculerCapacitePillage() {
-        return troupesEnvoyees.stream()
-                .mapToInt(c -> c.getQuantite() * c.getType().getCapaciteTransport())
+        long total = troupesEnvoyees.stream()
+                .mapToLong(c -> (long) c.getQuantite() * c.getType().getCapaciteTransport())
                 .sum();
+        return (int) Math.min(Integer.MAX_VALUE, total);
     }
 
     /** Puissance avec dominance : chaque contingent est pondéré par son multiplicateur moyen contre l'adversaire. */
@@ -169,7 +170,7 @@ public class Attaque {
 
         int pertesAttaquant = 0;
         for (ContingentTroupe c : troupesEnvoyees) {
-            int perdus = (int) Math.round(c.getQuantite() * ratioPerteAttaquant);
+            int perdus = Math.min(c.getQuantite(), Math.max(0, (int) Math.round(c.getQuantite() * ratioPerteAttaquant)));
             c.retirer(perdus);
             pertesAttaquant += perdus;
         }

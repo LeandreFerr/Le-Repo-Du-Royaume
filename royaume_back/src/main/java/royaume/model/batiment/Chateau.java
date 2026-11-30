@@ -90,10 +90,26 @@ public class Chateau extends Batiment{
     }*/
 	
 	
+	public void synchroniserAvecNiveauRoyaume(int nouveauNiveauRoyaume) {
+		if (nouveauNiveauRoyaume < 1 || nouveauNiveauRoyaume > 10) {
+			throw new IllegalArgumentException("Le niveau du château doit être compris entre 1 et 10.");
+		}
+		this.niveau = nouveauNiveauRoyaume;
+		debloquerPalier();
+	}
+
 	public void ameliorer() {
-	
+		if (niveau >= 10) {
+			throw new IllegalStateException("Le château a déjà atteint le niveau maximum (10).");
+		}
 		niveau++;
-	    debloquerPalier();}
+		debloquerPalier();
+	}
+
+	@Override
+	protected int calculerPointsDeVieMax() {
+		return this.pointsDeVieMax > 0 ? this.pointsDeVieMax : 9000;
+	}
 	
 	
 	public void debloquerPalier() {

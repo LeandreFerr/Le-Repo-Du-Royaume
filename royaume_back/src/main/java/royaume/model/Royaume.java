@@ -9,6 +9,9 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.EnumMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 import royaume.model.militaire.TypeTroupe;
 import royaume.model.peuple.*;
@@ -50,6 +53,8 @@ import royaume.model.militaire.Attaque;
 @Entity
 @Table(name = "royaume")
 public class Royaume {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(Royaume.class);
 
 	// =========================================================================
 	// Attributs
@@ -269,7 +274,7 @@ public class Royaume {
 			return false;
 		}
 
-		int popTotale = populationDisponible + populationOuvriere + populationMilitaire + populationEnEntrainement;
+		long popTotale = (long) populationDisponible + populationOuvriere + populationMilitaire + populationEnEntrainement;
 		if (popTotale < palierSuivant.getPopulationRequise()) {
 			return false;
 		}
@@ -315,7 +320,7 @@ public class Royaume {
 		setNiveau(niveauSuivant);
 		Chateau chateau = getChateau();
 		if (chateau != null) {
-			chateau.ameliorer();
+			chateau.synchroniserAvecNiveauRoyaume(this.niveau);
 			chateau.alerteNiveau10();
 		}
 		System.out.println("Le royaume atteint le niveau " + this.niveau);
@@ -698,7 +703,8 @@ public LocalDateTime getDateAtteinteNiveau() {
 			return false;
 		}
 		for (Map.Entry<Ressource, Integer> e : type.getCout().entrySet()) {
-			if (!aAssezDeRessources(e.getKey(), e.getValue() * quantite)) {
+			long coutTotal = (long) e.getValue() * quantite;
+			if (coutTotal > Integer.MAX_VALUE || !aAssezDeRessources(e.getKey(), (int) coutTotal)) {
 				return false;
 			}
 		}
@@ -734,8 +740,17 @@ public LocalDateTime getDateAtteinteNiveau() {
 
 	/** Appelé par SessionEntrainement.finaliserFormation(). */
 	public void terminerFormation(TypeTroupe type, int quantite) {
-		populationEnEntrainement -= quantite;
-		populationMilitaire += quantite;
+		if (quantite <= 0) {
+			return;
+		}
+		if (populationEnEntrainement < quantite) {
+			LOGGER.warn(
+				"Désynchronisation populationEnEntrainement détectée sur le royaume id={}: populationEnEntrainement={}, quantite={}. Clamping à 0.",
+				id, populationEnEntrainement, quantite
+			);
+		}
+		populationEnEntrainement = Math.max(0, populationEnEntrainement - quantite);
+		populationMilitaire = (int) Math.min(Integer.MAX_VALUE, (long) populationMilitaire + quantite);
 		ajouterTroupes(type, quantite);
 	}
 
@@ -756,9 +771,10 @@ public LocalDateTime getDateAtteinteNiveau() {
 	}
 
 	public int getPuissanceDefensive() {
-		return garnison.values().stream()
-				.mapToInt(c -> c.getQuantite() * c.getType().getDefense())
+		long total = garnison.values().stream()
+				.mapToLong(c -> (long) c.getQuantite() * c.getType().getDefense())
 				.sum();
+		return (int) Math.min(Integer.MAX_VALUE, total);
 	}
 
 	/** Les troupes quittent la garnison (elles restent comptées dans populationMilitaire). */
@@ -797,7 +813,7 @@ public LocalDateTime getDateAtteinteNiveau() {
 	/** Pertes subies par la garnison (ratio entre 0 et 1). */
 	public void appliquerPertes(double ratio) {
 		for (ContingentTroupe c : garnison.values()) {
-			int perdus = (int) Math.round(c.getQuantite() * ratio);
+			int perdus = Math.min(c.getQuantite(), Math.max(0, (int) Math.round(c.getQuantite() * ratio)));
 			c.retirer(perdus);
 			perdreMilitaires(perdus);
 		}
