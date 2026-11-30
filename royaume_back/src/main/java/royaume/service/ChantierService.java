@@ -4,6 +4,8 @@ package royaume.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,11 +17,13 @@ import royaume.dto.response.ChantierConstructionResponse;
 import royaume.model.batiment.ChantierConstruction;
 
 @Service
-@Transactional
 public class ChantierService {
 
     private final IDAOChantierConstruction chantierDAO;
     private final IDAORoyaume royaumeDAO;
+
+    @Autowired
+    private ObjectProvider<ChantierService> selfProvider;
 
     public ChantierService(
             IDAOChantierConstruction chantierDAO,
@@ -32,6 +36,7 @@ public class ChantierService {
     // RECUPERATION PAR ID
     // =========================================
 
+    @Transactional(readOnly = true)
     public ChantierConstructionResponse trouverParId(Integer id) {
 
         ChantierConstruction chantier = chantierDAO.findById(id)
@@ -47,6 +52,7 @@ public class ChantierService {
     // RECUPERATION PAR BATIMENT
     // =========================================
 
+    @Transactional(readOnly = true)
     public ChantierConstructionResponse trouverParBatimentId(
             Integer batimentId) {
 
@@ -64,6 +70,7 @@ public class ChantierService {
     // RECUPERATION DE TOUS LES CHANTIERS
     // =========================================
 
+    @Transactional(readOnly = true)
     public List<ChantierConstructionResponse> trouverTous() {
 
         return chantierDAO.findAll()
@@ -80,7 +87,23 @@ public class ChantierService {
             Integer id,
             int nombre) {
 
-        ChantierConstruction chantier = recupererAvecVerrou(id);
+        Integer royaumeId = chantierDAO.findRoyaumeIdById(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Chantier introuvable : " + id
+            ));
+
+        ChantierService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.ajouterOuvriersDansTransaction(royaumeId, id, nombre);
+    }
+
+    @Transactional
+    public ChantierConstructionResponse ajouterOuvriersDansTransaction(
+            Integer royaumeId,
+            Integer id,
+            int nombre) {
+
+        ChantierConstruction chantier = recupererAvecVerrou(royaumeId, id);
 
         try {
             chantier.assignerOuvriers(nombre);
@@ -101,7 +124,23 @@ public class ChantierService {
             Integer id,
             int nombre) {
 
-        ChantierConstruction chantier = recupererAvecVerrou(id);
+        Integer royaumeId = chantierDAO.findRoyaumeIdById(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Chantier introuvable : " + id
+            ));
+
+        ChantierService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.retirerOuvriersDansTransaction(royaumeId, id, nombre);
+    }
+
+    @Transactional
+    public ChantierConstructionResponse retirerOuvriersDansTransaction(
+            Integer royaumeId,
+            Integer id,
+            int nombre) {
+
+        ChantierConstruction chantier = recupererAvecVerrou(royaumeId, id);
 
         try {
             chantier.retirerOuvriers(nombre);
@@ -116,7 +155,11 @@ public class ChantierService {
 
     @Transactional(readOnly = true)
     public Integer trouverRoyaumeIdParChantier(Integer id) {
-        return recuperer(id).getRoyaume().getId();
+        return chantierDAO.findRoyaumeIdById(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Chantier introuvable : " + id
+            ));
     }
 
     @Transactional(readOnly = true)
@@ -129,11 +172,20 @@ public class ChantierService {
     }
 
     public boolean finaliserChantierSiPret(Integer chantierId, LocalDateTime maintenant) {
-        ChantierConstruction chantierInfo = chantierDAO.findById(chantierId).orElse(null);
-        if (chantierInfo == null) {
+        Integer royaumeId = chantierDAO.findRoyaumeIdById(chantierId).orElse(null);
+        if (royaumeId == null) {
             return false;
         }
-        royaumeDAO.findByIdForUpdate(chantierInfo.getRoyaume().getId());
+        ChantierService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.finaliserChantierSiPretDansTransaction(royaumeId, chantierId, maintenant);
+    }
+
+    @Transactional
+    public boolean finaliserChantierSiPretDansTransaction(
+            Integer royaumeId,
+            Integer chantierId,
+            LocalDateTime maintenant) {
+        royaumeDAO.findByIdForUpdate(royaumeId);
 
         ChantierConstruction chantier = chantierDAO.findByIdForUpdate(chantierId).orElse(null);
         if (chantier == null || !chantier.estPretAAchever(maintenant)) {
@@ -149,18 +201,12 @@ public class ChantierService {
     // RECUPERATION INTERNE
     // =========================================
 
-    private ChantierConstruction recuperer(Integer id) {
-
-        return chantierDAO.findById(id)
+    private ChantierConstruction recupererAvecVerrou(Integer royaumeId, Integer id) {
+        royaumeDAO.findByIdForUpdate(royaumeId)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
-                "Chantier introuvable : " + id
+                "Royaume introuvable : " + royaumeId
             ));
-    }
-
-    private ChantierConstruction recupererAvecVerrou(Integer id) {
-        Integer royaumeId = recuperer(id).getRoyaume().getId();
-        royaumeDAO.findByIdForUpdate(royaumeId);
         return chantierDAO.findByIdForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
@@ -192,6 +238,7 @@ public class ChantierService {
 // RECUPERATION PAR ROYAUME
 // =========================================
 
+@Transactional(readOnly = true)
 public List<ChantierConstructionResponse> trouverParRoyaumeId(
         Integer royaumeId) {
 

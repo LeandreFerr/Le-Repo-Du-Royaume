@@ -56,17 +56,35 @@ public class TickerService {
         this.daoAttaque = daoAttaque;
     }
 
-    @Transactional 
     public TickerResponse executerTick(Integer partieId, long secondes) {
-        return executerTickInterne(partieId, secondes, null);
+        List<Integer> royaumeIds = daoPartie.findRoyaumeIdsByPartieId(partieId);
+        TickerService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.executerTickDansTransaction(partieId, secondes, null, royaumeIds);
+    }
+
+    public TickerResponse executerTickTempsReel(Integer partieId, long secondes) {
+        List<Integer> royaumeIds = daoPartie.findRoyaumeIdsByPartieId(partieId);
+        TickerService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.executerTickDansTransaction(partieId, secondes, LocalDateTime.now(), royaumeIds);
     }
 
     @Transactional
-    public TickerResponse executerTickTempsReel(Integer partieId, long secondes) {
-        return executerTickInterne(partieId, secondes, LocalDateTime.now());
-    }
+    public TickerResponse executerTickDansTransaction(
+            Integer partieId,
+            long secondes,
+            LocalDateTime tempsReferenceEvenements,
+            List<Integer> royaumeIdsPrecharges) {
 
-    private TickerResponse executerTickInterne(Integer partieId, long secondes, LocalDateTime tempsReferenceEvenements) {
+        List<Integer> idsVerrouilles = List.of();
+        if (royaumeIdsPrecharges != null && !royaumeIdsPrecharges.isEmpty()) {
+            idsVerrouilles = royaumeIdsPrecharges.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
+            idsVerrouilles.forEach(daoRoyaume::findByIdForUpdate);
+        }
+
         Partie partie = daoPartie.findById(partieId)
              .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La partie id=" + partieId + " n'existe pas."));
 
@@ -76,11 +94,14 @@ public class TickerService {
 
         List<Attaque> attaquesPartie = new ArrayList<>();
         if (!partie.getRoyaumes().isEmpty()) {
-            partie.getRoyaumes().stream()
-                .map(Royaume::getId)
-                .filter(Objects::nonNull)
-                .sorted()
-                .forEach(daoRoyaume::findByIdForUpdate);
+            if (idsVerrouilles.isEmpty()) {
+                partie.getRoyaumes().stream()
+                    .map(Royaume::getId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .sorted()
+                    .forEach(daoRoyaume::findByIdForUpdate);
+            }
 
             Set<Integer> royaumeIds = partie.getRoyaumes().stream()
                 .map(Royaume::getId)
@@ -121,6 +142,7 @@ public class TickerService {
         }
     }
 
+    @Transactional(readOnly = true)
     public TickerResponse getTempsCourant(Integer partieId) {
         Partie partie = daoPartie.findById(partieId)
              .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La partie id=" + partieId + " n'existe pas."));

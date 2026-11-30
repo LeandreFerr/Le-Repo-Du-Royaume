@@ -23,7 +23,7 @@ public class ContingentTroupe {
 
     public void ajouter(int qte) {
         if (qte < 0) throw new IllegalArgumentException("Quantité négative");
-        quantite += qte;
+        quantite = (int) Math.min(Integer.MAX_VALUE, (long) quantite + qte);
     }
 
     public void retirer(int qte) {

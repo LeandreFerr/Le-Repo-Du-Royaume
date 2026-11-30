@@ -3,6 +3,8 @@ package royaume.service;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,13 +24,15 @@ import royaume.model.Royaume;
 import royaume.model.StatutOffre;
 
 @Service
-@Transactional
 public class MarcheService {
 	
 	private final IDAOOffreMarche offreMarcheDAO;
 	private final IDAORoyaume royaumeDAO;
 	private final IDAOMarche marcheDAO;
 	private final IDAOPartie partieDAO;
+
+	@Autowired
+	private ObjectProvider<MarcheService> selfProvider;
 	
 	public MarcheService(
 			IDAOOffreMarche offreMarcheDAO,
@@ -90,6 +94,7 @@ public class MarcheService {
     // OFFRE MARCHE
     // =========================================
     
+    @Transactional
     public OffreMarche publierOffre(Integer royaumeIdVendeur, QuantiteRessource aVendre, QuantiteRessource aRecevoir) {
         Royaume vendeur = recupererRoyaumePourEcriture(royaumeIdVendeur);
         Marche marche = recupererOuCreerMarche();
@@ -158,15 +163,21 @@ public class MarcheService {
   }
 
     
-@Transactional
 public void annulerOffre(Integer id) {
+    Integer vendeurId = offreMarcheDAO.findVendeurIdById(id)
+        .orElseThrow(() -> new ResponseStatusException(
+            HttpStatus.NOT_FOUND, "Offre ou vendeur introuvable : " + id
+        ));
 
-    // 1. Récupérer le vendeur et verrouiller dans l'ordre Royaume -> Offre
-    OffreMarche offreRef = recupererOffre(id);
-    if (offreRef.getVendeur() == null) {
-        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendeur introuvable.");
-    }
-    Royaume vendeur = recupererRoyaumePourEcriture(offreRef.getVendeur().getId());
+    MarcheService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+    proxy.annulerOffreDansTransaction(id, vendeurId);
+}
+
+@Transactional
+public void annulerOffreDansTransaction(Integer id, Integer vendeurId) {
+
+    // 1. Verrouiller dans l'ordre Royaume -> Offre dès la première requête
+    Royaume vendeur = recupererRoyaumePourEcriture(vendeurId);
 
     OffreMarche offre = offreMarcheDAO.findByIdForUpdate(id)
         .orElseThrow(() ->
@@ -204,15 +215,11 @@ public void annulerOffre(Integer id) {
 
 
     
-@Transactional
 public void accepterOffre(Integer id, Integer acheteurId) {
-
-    // 1. Identifier vendeur et acheteur, puis verrouiller par ID croissant
-    OffreMarche offreRef = recupererOffre(id);
-    if (offreRef.getVendeur() == null) {
-        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vendeur introuvable.");
-    }
-    Integer vendeurId = offreRef.getVendeur().getId();
+    Integer vendeurId = offreMarcheDAO.findVendeurIdById(id)
+        .orElseThrow(() -> new ResponseStatusException(
+            HttpStatus.NOT_FOUND, "Offre ou vendeur introuvable : " + id
+        ));
 
     if (vendeurId.equals(acheteurId)) {
         throw new ResponseStatusException(
@@ -221,6 +228,14 @@ public void accepterOffre(Integer id, Integer acheteurId) {
         );
     }
 
+    MarcheService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+    proxy.accepterOffreDansTransaction(id, vendeurId, acheteurId);
+}
+
+@Transactional
+public void accepterOffreDansTransaction(Integer id, Integer vendeurId, Integer acheteurId) {
+
+    // 1. Verrouiller les royaumes par ID croissant dès le début, puis l'offre
     verrouillerRoyaumesOrdonnes(vendeurId, acheteurId);
 
     OffreMarche offre = offreMarcheDAO.findByIdForUpdate(id)

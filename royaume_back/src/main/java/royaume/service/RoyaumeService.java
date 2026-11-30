@@ -2,6 +2,7 @@ package royaume.service;
 
 import java.util.List;
 
+import org.hibernate.Hibernate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -226,14 +227,16 @@ public class RoyaumeService {
 
 private static BatimentResponse convertirBatimentEnResponse(Batiment b, Integer royaumeId) {
 
+    Batiment reel = (Batiment) Hibernate.unproxy(b);
+
     BatimentProduction prod =
-        b instanceof BatimentProduction bp ? bp : null;
+        reel instanceof BatimentProduction bp ? bp : null;
 
     Maison maison =
-        b instanceof Maison m ? m : null;
+        reel instanceof Maison m ? m : null;
 
     Chateau chateau =
-        b instanceof Chateau c ? c : null;
+        reel instanceof Chateau c ? c : null;
 
     // Détermination du type réel du bâtiment
     String type;
@@ -246,19 +249,19 @@ private static BatimentResponse convertirBatimentEnResponse(Batiment b, Integer 
         type = "PRODUCTION";
     } else {
         throw new IllegalStateException(
-            "Type de bâtiment inconnu : " + b.getClass().getName()
+            "Type de bâtiment inconnu : " + reel.getClass().getName()
         );
     }
 
     return new BatimentResponse(
-        b.getId(),
-        b.getNom(),
+        reel.getId(),
+        reel.getNom(),
         type,
-        b.getNiveau(),
-        b.getPointsDeVie(),
-        b.getPointsDeVieMax(),
-        b.isEnConstruction(),
-        b.getMontantReparationEnCours(),
+        reel.getNiveau(),
+        reel.getPointsDeVie(),
+        reel.getPointsDeVieMax(),
+        reel.isEnConstruction(),
+        reel.getMontantReparationEnCours(),
         royaumeId,
         prod == null ? null : prod.getTypeRessource(),
         prod == null ? null : prod.getProductionBaseHeure(),

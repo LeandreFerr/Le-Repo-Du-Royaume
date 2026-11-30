@@ -4,6 +4,9 @@ package royaume.service;
 
 import java.util.List;
 
+import org.hibernate.Hibernate;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,12 +34,14 @@ import royaume.model.batiment.Chateau;
 import royaume.model.batiment.Maison;
 
 @Service
-@Transactional
 public class BatimentService {
 
     private final IDAORoyaume royaumeDAO;
     private final IDAOBatiment batimentDAO;
     private final IDAOChantierConstruction chantierDAO;
+
+    @Autowired
+    private ObjectProvider<BatimentService> selfProvider;
 
     public BatimentService(
             IDAORoyaume royaumeDAO,
@@ -149,6 +154,7 @@ public class BatimentService {
     // CHATEAU INITIAL
     // =========================================
 
+    @Transactional
     public Chateau creerChateauInitial(Integer royaumeId) {
 
         Royaume royaume = recupererRoyaume(royaumeId);
@@ -167,7 +173,8 @@ public class BatimentService {
     // CREATION MAISON
     // =========================================
 
-public Maison creerMaison(
+    @Transactional
+    public Maison creerMaison(
         Integer royaumeId,
         Integer id,
         String nom,
@@ -208,6 +215,7 @@ public Maison creerMaison(
     // CREATION BATIMENT PRODUCTION
     // =========================================
 
+    @Transactional
     public BatimentProduction creerBatimentProduction(
             Integer royaumeId,
             Integer id,
@@ -293,6 +301,7 @@ private String convertirEnLettres(long nombre) {
     // RECUPERATION BATIMENT
     // =========================================
 
+    @Transactional(readOnly = true)
     public Batiment trouverParId(Integer id) {
 
         return batimentDAO.findById(id)
@@ -314,16 +323,28 @@ private String convertirEnLettres(long nombre) {
             Integer batimentId,
             int ouvriersAssignes) {
 
-        Batiment batiment = trouverParId(batimentId);
-
-        if (batiment.getRoyaume() == null) {
-            throw new ResponseStatusException(
+        Integer royaumeId = batimentDAO.findRoyaumeIdById(batimentId)
+            .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
-                "Royaume du bâtiment introuvable."
-            );
-        }
+                "Bâtiment introuvable : " + batimentId
+            ));
 
-        Royaume royaume = recupererRoyaumePourEcriture(batiment.getRoyaume().getId());
+        BatimentService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.ameliorerBatimentDansTransaction(royaumeId, batimentId, ouvriersAssignes);
+    }
+
+    @Transactional
+    public Batiment ameliorerBatimentDansTransaction(
+            Integer royaumeId,
+            Integer batimentId,
+            int ouvriersAssignes) {
+
+        Royaume royaume = recupererRoyaumePourEcriture(royaumeId);
+        Batiment batiment = batimentDAO.findByIdForUpdate(batimentId)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Bâtiment introuvable : " + batimentId
+            ));
 
         if (royaume.estEnRuine()) {
             throw new ResponseStatusException(
@@ -347,7 +368,23 @@ private String convertirEnLettres(long nombre) {
             Integer batimentId,
             int ouvriers) {
 
-        return convertirEnResponse(ameliorerBatiment(batimentId, ouvriers));
+        Integer royaumeId = batimentDAO.findRoyaumeIdById(batimentId)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Bâtiment introuvable : " + batimentId
+            ));
+
+        BatimentService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.ameliorerDansTransaction(royaumeId, batimentId, ouvriers);
+    }
+
+    @Transactional
+    public BatimentResponse ameliorerDansTransaction(
+            Integer royaumeId,
+            Integer batimentId,
+            int ouvriers) {
+
+        return convertirEnResponse(ameliorerBatimentDansTransaction(royaumeId, batimentId, ouvriers));
     }
 
     // =========================================
@@ -359,16 +396,29 @@ private String convertirEnLettres(long nombre) {
             int montant,
             int ouvriersAssignes) {
 
-        Batiment batiment = trouverParId(batimentId);
-
-        if (batiment.getRoyaume() == null) {
-            throw new ResponseStatusException(
+        Integer royaumeId = batimentDAO.findRoyaumeIdById(batimentId)
+            .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
-                "Royaume du bâtiment introuvable."
-            );
-        }
+                "Bâtiment introuvable : " + batimentId
+            ));
 
-        Royaume royaume = recupererRoyaumePourEcriture(batiment.getRoyaume().getId());
+        BatimentService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.reparerBatimentDansTransaction(royaumeId, batimentId, montant, ouvriersAssignes);
+    }
+
+    @Transactional
+    public Batiment reparerBatimentDansTransaction(
+            Integer royaumeId,
+            Integer batimentId,
+            int montant,
+            int ouvriersAssignes) {
+
+        Royaume royaume = recupererRoyaumePourEcriture(royaumeId);
+        Batiment batiment = batimentDAO.findByIdForUpdate(batimentId)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Bâtiment introuvable : " + batimentId
+            ));
 
         if (royaume.estEnRuine()) {
             throw new ResponseStatusException(
@@ -393,13 +443,31 @@ private String convertirEnLettres(long nombre) {
             int montant,
             int ouvriers) {
 
-        return convertirEnResponse(reparerBatiment(batimentId, montant, ouvriers));
+        Integer royaumeId = batimentDAO.findRoyaumeIdById(batimentId)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Bâtiment introuvable : " + batimentId
+            ));
+
+        BatimentService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.reparerDansTransaction(royaumeId, batimentId, montant, ouvriers);
+    }
+
+    @Transactional
+    public BatimentResponse reparerDansTransaction(
+            Integer royaumeId,
+            Integer batimentId,
+            int montant,
+            int ouvriers) {
+
+        return convertirEnResponse(reparerBatimentDansTransaction(royaumeId, batimentId, montant, ouvriers));
     }
 
     // =========================================
     // CREATION AVEC RETOUR DTO
     // =========================================
 
+    @Transactional
     public BatimentResponse creerMaisonResponse(
             Integer royaumeId,
             String nom,
@@ -412,6 +480,7 @@ private String convertirEnLettres(long nombre) {
         return convertirEnResponse(maison);
     }
 
+    @Transactional
     public BatimentResponse creerProductionResponse(
             Integer royaumeId,
             String nom,
@@ -438,6 +507,7 @@ private String convertirEnLettres(long nombre) {
     // CATALOGUE DYNAMIQUE
     // =========================================
 
+    @Transactional(readOnly = true)
     public List<ModeleBatimentResponse> getCatalogueBatiments(
             Integer royaumeId) {
 
@@ -635,6 +705,7 @@ private String convertirEnLettres(long nombre) {
     // PREVISUALISATION AMELIORATION
     // =========================================
 
+    @Transactional(readOnly = true)
     public AmeliorationBatimentResponse getAmeliorationBatiment(
             Integer id) {
 
@@ -670,6 +741,7 @@ private String convertirEnLettres(long nombre) {
     // PREVISUALISATION REPARATION
     // =========================================
 
+    @Transactional(readOnly = true)
     public ReparationBatimentResponse getReparationBatiment(
             Integer id) {
 
@@ -690,14 +762,16 @@ private String convertirEnLettres(long nombre) {
 
     private BatimentResponse convertirEnResponse(Batiment b) {
 
+        Batiment reel = (Batiment) Hibernate.unproxy(b);
+
         BatimentProduction prod =
-            b instanceof BatimentProduction bp ? bp : null;
+            reel instanceof BatimentProduction bp ? bp : null;
 
         Maison maison =
-            b instanceof Maison m ? m : null;
+            reel instanceof Maison m ? m : null;
 
         Chateau chateau =
-            b instanceof Chateau c ? c : null;
+            reel instanceof Chateau c ? c : null;
 
         String type;
 
@@ -709,20 +783,20 @@ private String convertirEnLettres(long nombre) {
             type = "PRODUCTION";
         } else {
             throw new IllegalStateException(
-                "Type de bâtiment inconnu : " + b.getClass().getName()
+                "Type de bâtiment inconnu : " + reel.getClass().getName()
             );
         }
 
         return new BatimentResponse(
-            b.getId(),
-            b.getNom(),
+            reel.getId(),
+            reel.getNom(),
             type,
-            b.getNiveau(),
-            b.getPointsDeVie(),
-            b.getPointsDeVieMax(),
-            b.isEnConstruction(),
-            b.getMontantReparationEnCours(),
-            b.getRoyaume().getId(),
+            reel.getNiveau(),
+            reel.getPointsDeVie(),
+            reel.getPointsDeVieMax(),
+            reel.isEnConstruction(),
+            reel.getMontantReparationEnCours(),
+            reel.getRoyaume().getId(),
 
             prod != null ? prod.getTypeRessource() : null,
             prod != null ? prod.getProductionBaseHeure() : null,

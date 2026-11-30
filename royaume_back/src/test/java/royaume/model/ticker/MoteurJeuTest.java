@@ -636,5 +636,44 @@ class MoteurJeuTest {
             assertEquals(0, getStock(royaumeB, Ressource.OR));
             assertEquals(50, getStock(royaumeA, Ressource.OR));
         }
+
+        @Test
+        @DisplayName("La croissance reste linéaire et active même quand toute la population disponible est en chantier")
+        void testCroissancePopulationResteLineaireMemeSiTousOuvriersTravaillent() {
+            Maison maison = BatimentFactory.creerMaison(royaumeA, 39, "Maison ouvrière", 1);
+            maison.getChantier().finaliser(maison.getChantier().getDateFinPrevue());
+            royaumeA.affecterOuvriers(100);
+            assertEquals(0, royaumeA.getPopulationDisponible());
+            assertEquals(100, royaumeA.getPopulationOuvriere());
+
+            moteur.executerTick(Duration.ofHours(1));
+
+            assertEquals(12, royaumeA.getPopulationDisponible());
+        }
+
+        @Test
+        @DisplayName("La croissance de population est plafonnée sans overflow int sur de longs ticks")
+        void testCroissancePopulationPlafonneeSansOverflow() {
+            Maison maison = BatimentFactory.creerMaison(royaumeA, 40, "Maison géante", 1);
+            maison.getChantier().finaliser(maison.getChantier().getDateFinPrevue());
+            royaumeA.setPopulationDisponible(MoteurJeu.POPULATION_TOTALE_MAX - 5);
+
+            moteur.executerTick(Duration.ofDays(365));
+
+            assertEquals(MoteurJeu.POPULATION_TOTALE_MAX, royaumeA.getPopulationDisponible());
+        }
+
+        @Test
+        @DisplayName("La production de ressources est plafonnée à Integer.MAX_VALUE sans ArithmeticException")
+        void testProductionRessourcesPlafonneeSansOverflow() {
+            BatimentProduction mine = BatimentFactory.creerBatimentProduction(
+                    royaumeA, 41, "Mine infinie", 500, Ressource.OR, 1000, 1);
+            mine.getChantier().finaliser(mine.getChantier().getDateFinPrevue());
+            royaumeA.crediterRessources(Ressource.OR, Integer.MAX_VALUE - 50);
+
+            moteur.executerTick(Duration.ofHours(1));
+
+            assertEquals(Integer.MAX_VALUE, getStock(royaumeA, Ressource.OR));
+        }
     }
 }

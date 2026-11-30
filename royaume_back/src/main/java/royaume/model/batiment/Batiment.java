@@ -221,7 +221,16 @@ public abstract class Batiment {
 	//______________________
 	
 	public void ameliorer(int nbouvriersAssignes, Royaume royaume) {
-		
+		if (this instanceof Chateau) {
+		    throw new IllegalStateException(
+		        "Impossible d'améliorer le château directement : améliorez le niveau du royaume."
+		    );
+		}
+		if (niveau >= 10) {
+		    throw new IllegalStateException(
+		        "Le bâtiment a déjà atteint le niveau maximum (10)."
+		    );
+		}
 		if (this.isEnConstruction()) {
 		    throw new IllegalStateException(
 		        "Impossible d'améliorer : le bâtiment est déjà en construction."
@@ -268,6 +277,18 @@ public abstract class Batiment {
 	    if (royaume == null) {
 	        throw new IllegalArgumentException(
 	            "Le royaume ne peut pas être null."
+	        );
+	    }
+
+	    if (this instanceof Chateau) {
+	        throw new IllegalStateException(
+	            "Impossible d'améliorer le château directement : améliorez le niveau du royaume."
+	        );
+	    }
+
+	    if (niveau >= 10) {
+	        throw new IllegalStateException(
+	            "Le bâtiment a déjà atteint le niveau maximum (10)."
 	        );
 	    }
 

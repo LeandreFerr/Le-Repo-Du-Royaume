@@ -136,6 +136,7 @@ class AttaqueResolutionIntegrationTest {
 
         long secV1 = vitesse1.tempsTrajet().getSeconds();
         long secV20 = vitesse20.tempsTrajet().getSeconds();
+        assertTrue(secV1 < 3600, "À vitesse 1, le trajet doit rester inférieur à 1h (quelques minutes).");
         assertEquals(Math.max(1L, Math.round((double) secV1 / 20.0)), secV20, 1L);
         assertTrue(secV20 < secV1 / 10);
     }

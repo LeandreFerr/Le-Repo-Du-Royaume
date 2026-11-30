@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import royaume.model.Partie;
+import royaume.model.QuantiteRessource;
 import royaume.model.Ressource;
 import royaume.model.Royaume;
 import royaume.model.batiment.Batiment;
@@ -19,6 +20,8 @@ import royaume.model.militaire.StatutAttaque;
 public class MoteurJeu {
 
     private static final double EPSILON = 1e-9;
+    public static final int POPULATION_BASE_CROISSANCE = 100;
+    public static final int POPULATION_TOTALE_MAX = 1_000_000;
 
     // Attributs
 
@@ -92,8 +95,16 @@ public class MoteurJeu {
             .forEach(b -> {
                 double productionExacte = b.calculerProduction() * (duree.toSeconds() / 3600.0);
                 double cumul = restesDuRoyaume.getOrDefault(b.getTypeRessource(), 0.0) + productionExacte;
-                int quantiteACrediter = (int) Math.floor(cumul + EPSILON);
-                restesDuRoyaume.put(b.getTypeRessource(), Math.max(0.0, cumul - quantiteACrediter));
+                long brut = (long) Math.floor(cumul + EPSILON);
+                restesDuRoyaume.put(b.getTypeRessource(), Math.max(0.0, cumul - brut));
+
+                int stockActuel = royaume.getRessources().stream()
+                    .filter(r -> r.getRessource() == b.getTypeRessource())
+                    .mapToInt(QuantiteRessource::getQuantite)
+                    .findFirst()
+                    .orElse(0);
+                long maxCrediter = Math.max(0L, (long) Integer.MAX_VALUE - stockActuel);
+                int quantiteACrediter = (int) Math.min(brut, maxCrediter);
 
                 if (quantiteACrediter > 0) {
                     royaume.crediterRessources(b.getTypeRessource(), quantiteACrediter);
@@ -121,15 +132,21 @@ public class MoteurJeu {
     }
 
     private void traiterCroissancePopulation(Royaume royaume, Duration duree) {
-        if (royaume.getBonusCroissance() <= 0 || royaume.getPopulationDisponible() <= 0) {
+        long popTotale = (long) royaume.getPopulationDisponible()
+            + royaume.getPopulationOuvriere()
+            + royaume.getPopulationMilitaire()
+            + royaume.getPopulationEnEntrainement();
+        if (royaume.getBonusCroissance() <= 0 || popTotale <= 0 || popTotale >= POPULATION_TOTALE_MAX) {
             return;
         }
-        double gainExact = royaume.getPopulationDisponible() * royaume.getBonusCroissance() * (duree.toSeconds() / 3600.0);
+        double gainExact = POPULATION_BASE_CROISSANCE * royaume.getBonusCroissance() * (duree.toSeconds() / 3600.0);
         Object key = getRoyaumeKey(royaume);
         double cumul = restesPopulation.getOrDefault(key, 0.0) + gainExact;
-        int gainEntier = (int) Math.floor(cumul + EPSILON);
-        restesPopulation.put(key, Math.max(0.0, cumul - gainEntier));
+        long gainEntierLong = (long) Math.floor(cumul + EPSILON);
+        restesPopulation.put(key, Math.max(0.0, cumul - gainEntierLong));
 
+        int margeRestante = (int) Math.max(0L, (long) POPULATION_TOTALE_MAX - popTotale);
+        int gainEntier = (int) Math.min(gainEntierLong, margeRestante);
         if (gainEntier > 0) {
             royaume.setPopulationDisponible(royaume.getPopulationDisponible() + gainEntier);
         }

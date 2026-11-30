@@ -20,6 +20,12 @@ public interface IDAOAttaque extends JpaRepository<Attaque, Integer> {
     @Query("SELECT a FROM Attaque a WHERE a.id = :id")
     Optional<Attaque> findByIdForUpdate(@Param("id") Integer id);
 
+    @Query("SELECT a.attaquant.id FROM Attaque a WHERE a.id = :id")
+    Optional<Integer> findAttaquantIdById(@Param("id") Integer id);
+
+    @Query("SELECT a.defenseur.id FROM Attaque a WHERE a.id = :id")
+    Optional<Integer> findDefenseurIdById(@Param("id") Integer id);
+
     List<Attaque> findByStatut(StatutAttaque statut);
 
     /** Ex : attaques en cours = ALLER + RETOUR. */
