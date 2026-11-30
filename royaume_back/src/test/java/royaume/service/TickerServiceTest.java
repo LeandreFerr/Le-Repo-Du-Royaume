@@ -22,16 +22,29 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import royaume.dao.IDAOAttaque;
 import royaume.dao.IDAOPartie;
+import royaume.dao.IDAORoyaume;
 import royaume.dto.response.TickerResponse;
 import royaume.model.Partie;
+import royaume.model.Royaume;
 import royaume.model.StatutPartie;
+import royaume.model.militaire.Attaque;
+import royaume.model.militaire.ContingentTroupe;
+import royaume.model.militaire.StatutAttaque;
+import royaume.model.militaire.TypeTroupe;
+import royaume.model.peuple.Population;
+import royaume.model.peuple.Teuteus;
 
 @ExtendWith(MockitoExtension.class)
 class TickerServiceTest {
 
     @Mock
     private IDAOPartie daoPartie;
+    @Mock
+    private IDAORoyaume daoRoyaume;
+    @Mock
+    private IDAOAttaque daoAttaque;
 
     @InjectMocks
     private TickerService tickerService;
@@ -123,5 +136,38 @@ class TickerServiceTest {
         tickerService.tickAutomatique();
 
         verify(daoPartie).save(p1);
+    }
+
+    @Test
+    void tickAutomatique_vitesseElevee_neResoutPasPrematurementAttaqueEnTempsReel() {
+        Population peuple = new Teuteus(1, "Teuteus", "Chef", 1.0);
+        Royaume rA = new Royaume(1, "Att", peuple);
+        Royaume rB = new Royaume(2, "Def", peuple);
+
+        Partie partie = new Partie("Rapide", 20.0, 4);
+        partie.setId(20);
+        partie.inscrireRoyaume(rA);
+        partie.inscrireRoyaume(rB);
+        partie.setStatut(StatutPartie.EN_COURS);
+
+        // Temps trajet ~15h à vitesse 1 -> ~45 min en vitesse 20 => encore en trajet après 1 tick (60s réelles)
+        Attaque attaque = new Attaque(
+            rA,
+            rB,
+            List.of(new ContingentTroupe(TypeTroupe.CAVALIER, 5)),
+            LocalDateTime.now().minusMinutes(5),
+            150.0,
+            20.0
+        );
+
+        when(daoPartie.findByStatut(StatutPartie.EN_COURS)).thenReturn(List.of(partie));
+        when(daoPartie.findById(20)).thenReturn(Optional.of(partie));
+        when(daoAttaque.findByStatutIn(List.of(StatutAttaque.ALLER, StatutAttaque.RETOUR)))
+            .thenReturn(List.of(attaque));
+        when(daoPartie.save(partie)).thenReturn(partie);
+
+        tickerService.tickAutomatique();
+
+        assertEquals(StatutAttaque.ALLER, attaque.getStatut());
     }
 }

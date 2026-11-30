@@ -156,6 +156,23 @@ export class PlayerComponent implements OnInit, OnDestroy {
     return this.partie.royaumes.length >= this.partie.maxJoueurs;
   }
 
+  get peutDemarrerPartie(): boolean {
+    return Boolean(this.partie && this.partie.royaumes.length >= 2);
+  }
+
+  get libelleVictoire(): string {
+    switch (this.partie?.typeVictoire) {
+      case 'CHATEAU_NIVEAU_10':
+        return 'Château niveau 10 atteint';
+      case 'DOMINATION_MILITAIRE':
+        return 'Domination militaire';
+      case 'ABANDON_ADVERSAIRES':
+        return 'Abandon des adversaires';
+      default:
+        return 'Victoire';
+    }
+  }
+
   get placesRestantes(): number {
     if (!this.partie) {
       return 0;
@@ -268,6 +285,8 @@ export class PlayerComponent implements OnInit, OnDestroy {
             o: e.occupe,
             rid: e.royaume?.id ?? null,
             nom: e.royaume?.nom ?? null,
+            niv: e.royaume?.niveau ?? null,
+            ruine: e.royaume?.enRuine ?? false,
           })),
         });
 
@@ -308,7 +327,19 @@ export class PlayerComponent implements OnInit, OnDestroy {
         return;
       }
       if (royaume) {
+        const ancienNiveau = this.royaume?.niveau;
         this.royaume = royaume;
+        if (ancienNiveau !== undefined && ancienNiveau !== royaume.niveau) {
+          this.royaumeService
+            .obtenirProchainPalier(this.royaumeId)
+            .pipe(catchError(() => of(null)))
+            .subscribe((palier) => {
+              if (!this.destroyed && palier) {
+                this.paliers = palier.prochainPalier ? [palier.prochainPalier] : [];
+                this.cdr.detectChanges();
+              }
+            });
+        }
       }
       if (partie) {
         const ancienStatut = this.partie?.statut;
@@ -343,7 +374,7 @@ export class PlayerComponent implements OnInit, OnDestroy {
   }
 
   demarrerPartie(): void {
-    if (!this.partie || !this.estPartieComplete || this.demarrageEnCours) {
+    if (!this.partie || !this.peutDemarrerPartie || this.demarrageEnCours) {
       return;
     }
 

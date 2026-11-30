@@ -19,6 +19,7 @@ import {
   OffreMarcheResponse
 } from '../../services/marche/marche-service.service';
 import { SessionService } from '../../services/session/session.service';
+import { formaterDateUtcLocale } from '../../utils/date-utc.util';
 
 @Component({
   selector: 'app-place-du-marche',
@@ -349,7 +350,7 @@ get offresConclues(): OffreMarcheResponse[] {
 
   formaterDate(date: string): string {
 
-    return new Date(date).toLocaleString('fr-FR', {
+    return formaterDateUtcLocale(date, {
       dateStyle: 'short',
       timeStyle: 'short'
     });

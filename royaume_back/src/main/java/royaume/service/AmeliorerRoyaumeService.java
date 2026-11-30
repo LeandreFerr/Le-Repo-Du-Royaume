@@ -4,32 +4,45 @@ package royaume.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import royaume.dao.IDAOPartie;
 import royaume.dao.IDAORoyaume;
+import royaume.dao.IDAOUtilisateur;
 import royaume.dao.PalierNiveauIDAO;
 import royaume.dto.QuantiteRessourceDTO;
 import royaume.dto.response.AmeliorerRoyaumeResponse;
 import royaume.dto.response.PalierNiveauResponse;
 import royaume.dto.response.RessourcesAmeliorerRoyaumeResponse;
 import royaume.model.PalierNiveau;
+import royaume.model.Partie;
 import royaume.model.QuantiteRessource;
 import royaume.model.Ressource;
 import royaume.model.Royaume;
+import royaume.model.StatutPartie;
+import royaume.model.TypeVictoire;
 
 @Service
 public class AmeliorerRoyaumeService {
 
     private final IDAORoyaume royaumeDAO;
     private final PalierNiveauIDAO palierDAO;
+    private final IDAOPartie partieDAO;
+    private final IDAOUtilisateur utilisateurDAO;
 
     public AmeliorerRoyaumeService(
         IDAORoyaume royaumeDAO,
-        PalierNiveauIDAO palierDAO
+        PalierNiveauIDAO palierDAO,
+        IDAOPartie partieDAO,
+        IDAOUtilisateur utilisateurDAO
     ) {
         this.royaumeDAO = royaumeDAO;
         this.palierDAO = palierDAO;
+        this.partieDAO = partieDAO;
+        this.utilisateurDAO = utilisateurDAO;
     }
 
     // =========================================================
@@ -43,7 +56,7 @@ public class AmeliorerRoyaumeService {
 
         Royaume royaume = royaumeDAO.findById(royaumeId)
             .orElseThrow(() ->
-                new IllegalArgumentException("Royaume introuvable.")
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Royaume introuvable.")
             );
 
         List<PalierNiveau> paliers =
@@ -204,9 +217,9 @@ public class AmeliorerRoyaumeService {
     @Transactional
     public boolean ameliorerRoyaume(Integer royaumeId) {
 
-        Royaume royaume = royaumeDAO.findById(royaumeId)
+        Royaume royaume = royaumeDAO.findByIdForUpdate(royaumeId)
             .orElseThrow(() ->
-                new IllegalArgumentException("Royaume introuvable.")
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Royaume introuvable.")
             );
 
         List<PalierNiveau> paliers =
@@ -216,6 +229,22 @@ public class AmeliorerRoyaumeService {
             return false;
         }
 
-        return royaume.ameliorerNiveau(paliers);
+        boolean ameliore = royaume.ameliorerNiveau(paliers);
+        if (!ameliore) {
+            return false;
+        }
+
+        royaumeDAO.save(royaume);
+
+        if (royaume.getNiveau() >= 10) {
+            partieDAO.findByRoyaumeIdAndStatut(royaume.getId(), StatutPartie.EN_COURS)
+                .ifPresent(partie -> utilisateurDAO.findByRoyaumeId(royaume.getId())
+                    .ifPresent(vainqueur -> {
+                        partie.terminer(vainqueur, TypeVictoire.CHATEAU_NIVEAU_10);
+                        partieDAO.save(partie);
+                    }));
+        }
+
+        return true;
     }
 }

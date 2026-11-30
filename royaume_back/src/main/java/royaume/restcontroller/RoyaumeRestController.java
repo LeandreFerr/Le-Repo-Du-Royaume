@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import royaume.dto.request.RoyaumeRequest;
 import royaume.dto.response.RoyaumeResponse;
+import royaume.service.AutorisationService;
 import royaume.service.RoyaumeService;
 
 @RestController
@@ -25,9 +27,13 @@ import royaume.service.RoyaumeService;
 public class RoyaumeRestController {
 
     private final RoyaumeService royaumeService;
+    private final AutorisationService autorisationService;
 
-    public RoyaumeRestController(RoyaumeService royaumeService) {
+    public RoyaumeRestController(
+            RoyaumeService royaumeService,
+            AutorisationService autorisationService) {
         this.royaumeService = royaumeService;
+        this.autorisationService = autorisationService;
     }
 
     @GetMapping
@@ -46,13 +52,19 @@ public class RoyaumeRestController {
     }
 
     @PostMapping
-    public ResponseEntity<RoyaumeResponse> creer(@Valid @RequestBody RoyaumeRequest royaumeRequest) {
+    public ResponseEntity<RoyaumeResponse> creer(
+            @Valid @RequestBody RoyaumeRequest royaumeRequest,
+            Authentication authentication) {
+        autorisationService.verifierProprietaireUtilisateur(royaumeRequest.utilisateurId(), authentication);
         RoyaumeResponse response = royaumeService.creer(royaumeRequest);
         return ResponseEntity.created(URI.create("/api/royaumes/" + response.id())).body(response);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> supprimer(@PathVariable @Positive Integer id) {
+    public ResponseEntity<Void> supprimer(
+            @PathVariable @Positive Integer id,
+            Authentication authentication) {
+        autorisationService.verifierProprietaireRoyaume(id, authentication);
         royaumeService.supprimer(id);
         return ResponseEntity.noContent().build();
     }

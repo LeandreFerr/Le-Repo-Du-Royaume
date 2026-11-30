@@ -113,6 +113,12 @@ public class BatimentProduction extends Batiment{
 
 
     @Override
+    protected int calculerPointsDeVieMax() {
+        int pvBase = (typeRessource == Ressource.OR) ? 500 : 350;
+        return pvBase * getNiveau();
+    }
+
+    @Override
     public int getTempsConstructionBase() {
         return 180;
     }

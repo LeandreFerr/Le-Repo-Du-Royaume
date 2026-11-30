@@ -3,8 +3,10 @@ import { DecimalPipe } from '@angular/common';
 import {
   Component,
   ElementRef,
+  EventEmitter,
   Input,
   OnChanges,
+  Output,
   SimpleChanges,
   ViewChild,
   inject,
@@ -13,6 +15,7 @@ import {
 
 import { Ressource } from '../../../models/ressource.model';
 import { MessageResponse } from '../../../models/message.model';
+import { formaterDateUtcLocale } from '../../../utils/date-utc.util';
 
 import {
   PropositionEchangeService
@@ -62,6 +65,9 @@ export class EvenementsReception implements OnChanges {
 
   @Input({ required: true })
   destinataireId!: number;
+
+  @Output()
+  royaumeModifie = new EventEmitter<void>();
 
   private readonly messageService = inject(MessageService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -120,7 +126,7 @@ export class EvenementsReception implements OnChanges {
 
   private formaterDate(date: string): string {
 
-    return new Date(date).toLocaleString('fr-FR', {
+    return formaterDateUtcLocale(date, {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -285,6 +291,7 @@ console.log('Icônes disponibles :', this.iconesRessources);
       next: (response) => {
 
         proposition.statut = response.statut;
+        this.royaumeModifie.emit();
 
         this.cdr.detectChanges();
 

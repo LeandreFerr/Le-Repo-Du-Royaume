@@ -4,13 +4,11 @@ package royaume.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
-
-import royaume.dao.IDAOChantierConstruction;
-import royaume.model.batiment.ChantierConstruction;
 
 @Component
 @ConditionalOnProperty(
@@ -20,25 +18,25 @@ import royaume.model.batiment.ChantierConstruction;
 )
 public class ChantierScheduler {
 
-    private final IDAOChantierConstruction chantierDAO;
+    private static final Logger LOGGER = LoggerFactory.getLogger(ChantierScheduler.class);
 
-    public ChantierScheduler(
-            IDAOChantierConstruction chantierDAO) {
-        this.chantierDAO = chantierDAO;
+    private final ChantierService chantierService;
+
+    public ChantierScheduler(ChantierService chantierService) {
+        this.chantierService = chantierService;
     }
 
     @Scheduled(fixedDelay = 1000)
-    @Transactional
     public void finaliserChantiersTermines() {
 
-        List<ChantierConstruction> chantiers =
-            chantierDAO.findByDateFinPrevueLessThanEqual(
-                LocalDateTime.now()
-            );
+        LocalDateTime maintenant = LocalDateTime.now();
+        List<Integer> ids = chantierService.listerIdsChantiersEchus(maintenant);
 
-        for (ChantierConstruction chantier : chantiers) {
-            if (chantier.estPretAAchever()) {
-                chantier.finaliser();
+        for (Integer id : ids) {
+            try {
+                chantierService.finaliserChantierSiPret(id, maintenant);
+            } catch (Exception ex) {
+                LOGGER.warn("Echec de finalisation du chantier id={}: {}", id, ex.getMessage());
             }
         }
     }

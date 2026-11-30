@@ -598,10 +598,7 @@ ouvrirAmelioration(): void {
 
   this.modalAmelioration = true;
 
-  // Charger uniquement si les données ne sont pas encore disponibles
-  if (!this.prochainPalier) {
-    this.chargerProchainPalier();
-  }
+  this.chargerProchainPalier();
 
 }
 
