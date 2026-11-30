@@ -3,6 +3,7 @@ package royaume.restcontroller;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +26,7 @@ import royaume.model.batiment.Batiment;
 import royaume.model.batiment.BatimentProduction;
 import royaume.model.batiment.Chateau;
 import royaume.model.batiment.Maison;
+import royaume.service.AutorisationService;
 import royaume.service.BatimentService;
 
 @RestController
@@ -33,9 +35,13 @@ import royaume.service.BatimentService;
 public class BatimentRestController {
 
     private final BatimentService batimentService;
+    private final AutorisationService autorisationService;
 
-    public BatimentRestController(BatimentService batimentService) {
+    public BatimentRestController(
+            BatimentService batimentService,
+            AutorisationService autorisationService) {
         this.batimentService = batimentService;
+        this.autorisationService = autorisationService;
     }
 
     // =========================================
@@ -57,7 +63,10 @@ public class BatimentRestController {
 
     @PostMapping("/maisons")
     public ResponseEntity<BatimentResponse> construireMaison(
-            @Valid @RequestBody MaisonRequest request) {
+            @Valid @RequestBody MaisonRequest request,
+            Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(request.royaumeId(), authentication);
 
         Maison maison = batimentService.creerMaison(
             request.royaumeId(),
@@ -75,7 +84,10 @@ public class BatimentRestController {
 
     @PostMapping("/production")
     public ResponseEntity<BatimentResponse> construireProduction(
-            @Valid @RequestBody BatimentProductionRequest request) {
+            @Valid @RequestBody BatimentProductionRequest request,
+            Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(request.royaumeId(), authentication);
 
         BatimentProduction batiment =
             batimentService.creerBatimentProduction(
@@ -98,7 +110,13 @@ public class BatimentRestController {
     @PostMapping("/{id}/ameliorer")
     public ResponseEntity<BatimentResponse> ameliorer(
             @PathVariable @Positive Integer id,
-            @Valid @RequestBody AmeliorationBatimentRequest request) {
+            @Valid @RequestBody AmeliorationBatimentRequest request,
+            Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(
+            batimentService.trouverRoyaumeIdParBatiment(id),
+            authentication
+        );
 
         Batiment batiment = batimentService.ameliorerBatiment(
             id,
@@ -115,7 +133,13 @@ public class BatimentRestController {
     @PostMapping("/{id}/reparer")
     public ResponseEntity<BatimentResponse> reparer(
             @PathVariable @Positive Integer id,
-            @Valid @RequestBody ReparationBatimentRequest request) {
+            @Valid @RequestBody ReparationBatimentRequest request,
+            Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(
+            batimentService.trouverRoyaumeIdParBatiment(id),
+            authentication
+        );
 
         Batiment batiment = batimentService.reparerBatiment(
             id,

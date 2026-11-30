@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +20,7 @@ import royaume.dto.request.OffreMarcheRequest;
 import royaume.dto.response.OffreMarcheResponse;
 import royaume.model.OffreMarche;
 import royaume.model.QuantiteRessource;
+import royaume.service.AutorisationService;
 import royaume.service.MarcheService;
 
 @RestController
@@ -26,9 +28,13 @@ import royaume.service.MarcheService;
 public class OffreMarcheRestController {
 
     private final MarcheService marcheService;
+    private final AutorisationService autorisationService;
 
-    public OffreMarcheRestController(MarcheService marcheService) {
+    public OffreMarcheRestController(
+            MarcheService marcheService,
+            AutorisationService autorisationService) {
         this.marcheService = marcheService;
+        this.autorisationService = autorisationService;
     }
 
     // =========================================
@@ -37,7 +43,10 @@ public class OffreMarcheRestController {
 
     @PostMapping("/offres")
     public ResponseEntity<OffreMarcheResponse> publierOffre(
-            @RequestBody OffreMarcheRequest request) {
+            @RequestBody OffreMarcheRequest request,
+            Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(request.vendeurId(), authentication);
 
         OffreMarche offre = marcheService.publierOffre(
             request.vendeurId(),
@@ -82,7 +91,13 @@ public class OffreMarcheRestController {
     // =========================================
     @DeleteMapping("/offres/{id}")
     public ResponseEntity<Void> annulerOffre(
-            @PathVariable Integer id) {
+            @PathVariable Integer id,
+            Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(
+            marcheService.trouverVendeurIdParOffre(id),
+            authentication
+        );
 
         marcheService.annulerOffre(id);
 
@@ -94,7 +109,10 @@ public class OffreMarcheRestController {
     @PostMapping("/offres/{id}/accepter")
 public ResponseEntity<Void> accepterOffre(
         @PathVariable Integer id,
-        @RequestParam Integer acheteurId) {
+        @RequestParam Integer acheteurId,
+        Authentication authentication) {
+
+    autorisationService.verifierProprietaireRoyaume(acheteurId, authentication);
 
     marcheService.accepterOffre(id, acheteurId);
 

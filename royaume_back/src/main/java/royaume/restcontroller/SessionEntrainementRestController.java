@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +17,7 @@ import jakarta.validation.Valid;
 import royaume.dto.request.EntrainerTroupeRequest;
 import royaume.dto.response.ContingentTroupeResponse;
 import royaume.dto.response.SessionEntrainementResponse;
+import royaume.service.AutorisationService;
 import royaume.service.SessionEntrainementService;
 
 @RestController
@@ -23,14 +25,21 @@ import royaume.service.SessionEntrainementService;
 public class SessionEntrainementRestController {
 
     private final SessionEntrainementService sessionService;
+    private final AutorisationService autorisationService;
 
-    public SessionEntrainementRestController(SessionEntrainementService sessionService) {
+    public SessionEntrainementRestController(
+            SessionEntrainementService sessionService,
+            AutorisationService autorisationService) {
         this.sessionService = sessionService;
+        this.autorisationService = autorisationService;
     }
 
     @PostMapping
     public ResponseEntity<SessionEntrainementResponse> entrainer(
-            @Valid @RequestBody EntrainerTroupeRequest request) {
+            @Valid @RequestBody EntrainerTroupeRequest request,
+            Authentication authentication) {
+
+        autorisationService.verifierProprietaireRoyaume(request.royaumeId(), authentication);
 
         SessionEntrainementResponse response = sessionService.entrainer(request);
 

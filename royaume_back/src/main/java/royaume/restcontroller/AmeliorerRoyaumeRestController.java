@@ -2,21 +2,26 @@
 package royaume.restcontroller;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import royaume.dto.response.AmeliorerRoyaumeResponse;
 import royaume.service.AmeliorerRoyaumeService;
+import royaume.service.AutorisationService;
 
 @RestController
 @RequestMapping("/api/royaumes")
 public class AmeliorerRoyaumeRestController {
 
     private final AmeliorerRoyaumeService service;
+    private final AutorisationService autorisationService;
 
     public AmeliorerRoyaumeRestController(
-        AmeliorerRoyaumeService service
+        AmeliorerRoyaumeService service,
+        AutorisationService autorisationService
     ) {
         this.service = service;
+        this.autorisationService = autorisationService;
     }
 
     // Informations nécessaires à l'amélioration
@@ -32,8 +37,11 @@ public class AmeliorerRoyaumeRestController {
     // Amélioration effective du royaume
     @PostMapping("/{id}/ameliorer")
     public ResponseEntity<?> ameliorer(
-        @PathVariable Integer id
+        @PathVariable Integer id,
+        Authentication authentication
     ) {
+
+        autorisationService.verifierProprietaireRoyaume(id, authentication);
 
         boolean succes = service.ameliorerRoyaume(id);
 
