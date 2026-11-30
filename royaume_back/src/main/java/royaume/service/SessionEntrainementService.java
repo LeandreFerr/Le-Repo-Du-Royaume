@@ -48,23 +48,17 @@ public class SessionEntrainementService {
         return convertirEnResponse(sessions.get(sessions.size() - 1));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<SessionEntrainementResponse> sessions(Integer royaumeId, boolean finalisee) {
-
-        LocalDateTime maintenant = LocalDateTime.now();
-        Royaume royaume = finaliserSiEchues(royaumeId, maintenant);
-
+        Royaume royaume = trouverRoyaume(royaumeId);
         return daoSession.findByRoyaumeAndFinalisee(royaume, finalisee).stream()
                 .map(this::convertirEnResponse)
                 .toList();
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<ContingentTroupeResponse> garnison(Integer royaumeId) {
-
-        LocalDateTime maintenant = LocalDateTime.now();
-        Royaume royaume = finaliserSiEchues(royaumeId, maintenant);
-
+        Royaume royaume = trouverRoyaume(royaumeId);
         return royaume.getGarnison().stream()
                 .map(this::convertirContingentEnResponse)
                 .toList();
@@ -76,24 +70,17 @@ public class SessionEntrainementService {
 
     @Transactional
     public void traiterFormationsRoyaume(Integer royaumeId, LocalDateTime maintenant) {
-        if (!daoSession.existsByRoyaumeIdAndFinaliseeFalseAndDateFinPrevueLessThanEqual(royaumeId, maintenant)) {
-            return;
-        }
         Royaume royaume = daoRoyaume.findByIdForUpdate(royaumeId).orElse(null);
         if (royaume == null) {
             return;
         }
+        boolean aFinaliser = royaume.getSessions().stream()
+                .anyMatch(s -> !s.isFinalisee() && s.estTerminee(maintenant));
+        if (!aFinaliser) {
+            return;
+        }
         royaume.traiterFormations(maintenant);
         daoRoyaume.saveAndFlush(royaume);
-    }
-
-    private Royaume finaliserSiEchues(Integer royaumeId, LocalDateTime maintenant) {
-        if (daoSession.existsByRoyaumeIdAndFinaliseeFalseAndDateFinPrevueLessThanEqual(royaumeId, maintenant)) {
-            Royaume royaume = trouverRoyaumePourEcriture(royaumeId);
-            royaume.traiterFormations(maintenant);
-            return daoRoyaume.saveAndFlush(royaume);
-        }
-        return trouverRoyaume(royaumeId);
     }
 
     private Royaume trouverRoyaume(Integer id) {

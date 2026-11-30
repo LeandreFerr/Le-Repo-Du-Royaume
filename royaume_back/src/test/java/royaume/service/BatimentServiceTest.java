@@ -173,4 +173,15 @@ class BatimentServiceTest {
         assertEquals(1000, mine.getPointsDeVieMax());
         assertTrue(mine.getPointsDeVie() == 1000);
     }
+
+    @Test
+    void ameliorerBatiment_refuse409PourChateauDirectement() {
+        Integer chateauId = royaume.getChateau().getId();
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+            batimentService.ameliorerBatiment(chateauId, 1)
+        );
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+    }
 }

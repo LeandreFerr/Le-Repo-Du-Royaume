@@ -19,6 +19,12 @@ public interface IDAOPropositionEchange extends JpaRepository<PropositionEchange
 	@Query("SELECT p FROM PropositionEchange p WHERE p.id = :id")
 	Optional<PropositionEchange> findByIdForUpdate(@Param("id") Integer id);
 
+	@Query("SELECT p.expediteur.id FROM PropositionEchange p WHERE p.id = :id")
+	Optional<Integer> findExpediteurIdById(@Param("id") Integer id);
+
+	@Query("SELECT p.destinataire.id FROM PropositionEchange p WHERE p.id = :id")
+	Optional<Integer> findDestinataireIdById(@Param("id") Integer id);
+
 	List<PropositionEchange> findByDestinataireAndStatut(Royaume destinataire, StatutEchange statut);
 List<PropositionEchange> findByStatut(StatutEchange statut);
 

@@ -2,6 +2,7 @@
 package royaume.restcontroller;
 import java.util.List;
 
+import org.hibernate.Hibernate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
@@ -156,14 +157,16 @@ public class BatimentRestController {
 
 private BatimentResponse convertirEnResponse(Batiment b) {
 
+    Batiment reel = (Batiment) Hibernate.unproxy(b);
+
     BatimentProduction prod =
-        b instanceof BatimentProduction bp ? bp : null;
+        reel instanceof BatimentProduction bp ? bp : null;
 
     Maison maison =
-        b instanceof Maison m ? m : null;
+        reel instanceof Maison m ? m : null;
 
     Chateau chateau =
-        b instanceof Chateau c ? c : null;
+        reel instanceof Chateau c ? c : null;
 
     // Déterminer le type du bâtiment
     String type;
@@ -176,20 +179,20 @@ private BatimentResponse convertirEnResponse(Batiment b) {
         type = "PRODUCTION";
     } else {
         throw new IllegalStateException(
-            "Type de bâtiment inconnu : " + b.getClass().getName()
+            "Type de bâtiment inconnu : " + reel.getClass().getName()
         );
     }
 
     return new BatimentResponse(
-        b.getId(),
-        b.getNom(),
+        reel.getId(),
+        reel.getNom(),
         type,
-        b.getNiveau(),
-        b.getPointsDeVie(),
-        b.getPointsDeVieMax(),
-        b.isEnConstruction(),
-        b.getMontantReparationEnCours(),
-        b.getRoyaume().getId(),
+        reel.getNiveau(),
+        reel.getPointsDeVie(),
+        reel.getPointsDeVieMax(),
+        reel.isEnConstruction(),
+        reel.getMontantReparationEnCours(),
+        reel.getRoyaume().getId(),
 
         prod != null ? prod.getTypeRessource() : null,
         prod != null ? prod.getProductionBaseHeure() : null,

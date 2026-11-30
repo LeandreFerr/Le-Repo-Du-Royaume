@@ -18,6 +18,9 @@ public interface IDAOChantierConstruction extends JpaRepository<ChantierConstruc
     @Query("SELECT c FROM ChantierConstruction c WHERE c.id = :id")
     Optional<ChantierConstruction> findByIdForUpdate(@Param("id") Integer id);
 
+    @Query("SELECT c.royaume.id FROM ChantierConstruction c WHERE c.id = :id")
+    Optional<Integer> findRoyaumeIdById(@Param("id") Integer id);
+
     List<ChantierConstruction> findByDateFinPrevueLessThanEqual(
         LocalDateTime date
     );

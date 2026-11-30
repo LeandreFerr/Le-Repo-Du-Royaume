@@ -19,6 +19,9 @@ public interface IDAOOffreMarche extends JpaRepository<OffreMarche, Integer> {
 	@Query("SELECT o FROM OffreMarche o WHERE o.id = :id")
 	Optional<OffreMarche> findByIdForUpdate(@Param("id") Integer id);
 
+	@Query("SELECT o.vendeur.id FROM OffreMarche o WHERE o.id = :id")
+	Optional<Integer> findVendeurIdById(@Param("id") Integer id);
+
 	List<OffreMarche> findByStatut(StatutOffre statut);
 	List<OffreMarche> findByStatutAndProposeRessource (StatutOffre statut, Ressource ressource);
 

@@ -19,4 +19,7 @@ public interface IDAOPartie extends JpaRepository<Partie, Integer> {
 
     @Query("SELECT p FROM Partie p JOIN p.royaumes r WHERE r.id = :royaumeId AND p.statut = :statut")
     Optional<Partie> findByRoyaumeIdAndStatut(@Param("royaumeId") Integer royaumeId, @Param("statut") StatutPartie statut);
+
+    @Query("SELECT r.id FROM Partie p JOIN p.royaumes r WHERE p.id = :partieId ORDER BY r.id ASC")
+    List<Integer> findRoyaumeIdsByPartieId(@Param("partieId") Integer partieId);
 }

@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +24,6 @@ import royaume.model.Royaume;
 import royaume.model.StatutEchange;
 
 @Service
-@Transactional
 public class PropositionEchangeService {
 
 
@@ -31,6 +32,9 @@ public class PropositionEchangeService {
     private final IDAORoyaume royaumeDAO;
     private final IDAOPropositionEchange propositionEchangeDAO;
     private final IDAOPartie partieDAO;
+
+    @Autowired
+    private ObjectProvider<PropositionEchangeService> selfProvider;
 
     public PropositionEchangeService(
             IDAORoyaume royaumeDAO,
@@ -86,6 +90,7 @@ public class PropositionEchangeService {
     // =========================================
     // CREER UNE PROPOSITION
     // =========================================
+    @Transactional
     public PropositionEchange creerProposition(
             Integer expediteurId,
             QuantiteRessource offerte,
@@ -93,6 +98,7 @@ public class PropositionEchangeService {
         return creerProposition(expediteurId, ID_ROYAUME_ADVERSE, offerte, demandee);
     }
 
+    @Transactional
     public PropositionEchange creerProposition(
             Integer expediteurId,
             Integer destinataireId,
@@ -225,12 +231,23 @@ public class PropositionEchangeService {
 
 public PropositionEchange accepterProposition(Integer id) {
 
-    PropositionEchange propRef = propositionEchangeDAO.findById(id)
+    Integer expediteurId = propositionEchangeDAO.findExpediteurIdById(id)
+        .orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposition introuvable : " + id)
+        );
+    Integer destinataireId = propositionEchangeDAO.findDestinataireIdById(id)
         .orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposition introuvable : " + id)
         );
 
-    verrouillerRoyaumesOrdonnes(propRef.getExpediteur().getId(), propRef.getDestinataire().getId());
+    PropositionEchangeService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+    return proxy.accepterPropositionDansTransaction(id, expediteurId, destinataireId);
+}
+
+@Transactional
+public PropositionEchange accepterPropositionDansTransaction(Integer id, Integer expediteurId, Integer destinataireId) {
+
+    verrouillerRoyaumesOrdonnes(expediteurId, destinataireId);
 
     PropositionEchange proposition = propositionEchangeDAO.findByIdForUpdate(id)
         .orElseThrow(() ->
@@ -243,6 +260,8 @@ public PropositionEchange accepterProposition(Integer id) {
             "Cette proposition n'est plus en attente."
         );
     }
+
+    verifierMemePartie(proposition.getExpediteur(), proposition.getDestinataire());
 
     proposition.accepter();
 
@@ -263,6 +282,7 @@ public PropositionEchange accepterProposition(Integer id) {
 // REFUSER UNE PROPOSITION
 // =========================================
 
+@Transactional
 public PropositionEchange refuserProposition(Integer id) {
 
     PropositionEchange proposition = propositionEchangeDAO.findByIdForUpdate(id)
