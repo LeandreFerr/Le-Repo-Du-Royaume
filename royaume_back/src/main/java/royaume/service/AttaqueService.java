@@ -36,7 +36,7 @@ public class AttaqueService {
     @Transactional
     public AttaqueResponse lancer(LancerAttaqueRequest request) {
 
-        Royaume attaquant = trouverRoyaume(request.attaquantId());
+        Royaume attaquant = trouverRoyaumePourEcriture(request.attaquantId());
         Royaume defenseur = trouverRoyaume(request.defenseurId());
 
         rattacherEmplacementSiAbsent(attaquant);
@@ -51,11 +51,20 @@ public class AttaqueService {
                     "Les deux royaumes doivent être placés sur la carte.");
         }
 
+        if (attaquant.getEmplacement().getCarte() == null
+                || defenseur.getEmplacement().getCarte() == null
+                || !attaquant.getEmplacement().getCarte().getId()
+                        .equals(defenseur.getEmplacement().getCarte().getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Les deux royaumes doivent appartenir à la même partie.");
+        }
+
         try {
             double distance = attaquant.getEmplacement().getCarte()
                     .calculerDistanceEntre(attaquant, defenseur);
 
             Attaque attaque = attaquant.lancerAttaque(defenseur, request.troupes(), distance, LocalDateTime.now());
+            daoRoyaume.save(attaquant);
             return convertirEnResponse(daoAttaque.save(attaque));
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage());
@@ -72,11 +81,78 @@ public class AttaqueService {
                     .ifPresent(royaume::setEmplacement);
         }
     }
+
+    public List<Integer> listerIdsAttaquesEchues(LocalDateTime maintenant) {
+        return daoAttaque.findByStatutIn(List.of(StatutAttaque.ALLER, StatutAttaque.RETOUR))
+                .stream()
+                .filter(a -> estAttaqueEchue(a, maintenant))
+                .map(Attaque::getId)
+                .toList();
+    }
+
+    @Transactional
+    public boolean traiterAttaqueSiEchue(Integer attaqueId, LocalDateTime maintenant) {
+        Attaque attaque = daoAttaque.findByIdForUpdate(attaqueId).orElse(null);
+        if (attaque == null || !estAttaqueEchue(attaque, maintenant)) {
+            return false;
+        }
+
+        verrouillerRoyaumesOrdonnes(attaque.getAttaquant().getId(), attaque.getDefenseur().getId());
+        rattacherEmplacementSiAbsent(attaque.getAttaquant());
+        rattacherEmplacementSiAbsent(attaque.getDefenseur());
+
+        boolean modifie = false;
+        if (attaque.getStatut() == StatutAttaque.ALLER && !maintenant.isBefore(attaque.getDateImpact())) {
+            attaque.resoudreCombat();
+            modifie = true;
+        }
+        if (attaque.getStatut() == StatutAttaque.RETOUR
+                && attaque.getDateRetourPrevue() != null
+                && !maintenant.isBefore(attaque.getDateRetourPrevue())) {
+            attaque.receptionnerRetour();
+            modifie = true;
+        }
+
+        if (modifie) {
+            daoRoyaume.save(attaque.getAttaquant());
+            daoRoyaume.save(attaque.getDefenseur());
+            daoAttaque.save(attaque);
+        }
+        return modifie;
+    }
+
+    private boolean estAttaqueEchue(Attaque attaque, LocalDateTime maintenant) {
+        if (attaque.getStatut() == StatutAttaque.ALLER && attaque.getDateImpact() != null) {
+            return !maintenant.isBefore(attaque.getDateImpact());
+        }
+        if (attaque.getStatut() == StatutAttaque.RETOUR && attaque.getDateRetourPrevue() != null) {
+            return !maintenant.isBefore(attaque.getDateRetourPrevue());
+        }
+        return false;
+    }
+
+    private void verrouillerRoyaumesOrdonnes(Integer id1, Integer id2) {
+        if (id1 == null || id2 == null) {
+            return;
+        }
+        if (id1.equals(id2)) {
+            trouverRoyaumePourEcriture(id1);
+            return;
+        }
+        if (id1 < id2) {
+            trouverRoyaumePourEcriture(id1);
+            trouverRoyaumePourEcriture(id2);
+        } else {
+            trouverRoyaumePourEcriture(id2);
+            trouverRoyaumePourEcriture(id1);
+        }
+    }
     
     @Transactional
     public AttaqueResponse resoudreCombat(Integer attaqueId) {
-        Attaque attaque = trouverEntiteParId(attaqueId);
+        Attaque attaque = trouverEntitePourEcriture(attaqueId);
 
+        verrouillerRoyaumesOrdonnes(attaque.getAttaquant().getId(), attaque.getDefenseur().getId());
         rattacherEmplacementSiAbsent(attaque.getAttaquant());
         rattacherEmplacementSiAbsent(attaque.getDefenseur());
 
@@ -94,8 +170,9 @@ public class AttaqueService {
 
     @Transactional
     public AttaqueResponse receptionnerRetour(Integer attaqueId) {
-        Attaque attaque = trouverEntiteParId(attaqueId);
+        Attaque attaque = trouverEntitePourEcriture(attaqueId);
 
+        trouverRoyaumePourEcriture(attaque.getAttaquant().getId());
         rattacherEmplacementSiAbsent(attaque.getAttaquant());
 
         try {
@@ -130,8 +207,20 @@ public class AttaqueService {
                         HttpStatus.NOT_FOUND, "L'attaque " + id + " n'existe pas."));
     }
 
+    private Attaque trouverEntitePourEcriture(Integer id) {
+        return daoAttaque.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "L'attaque " + id + " n'existe pas."));
+    }
+
     private Royaume trouverRoyaume(Integer id) {
         return daoRoyaume.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Le royaume " + id + " n'existe pas."));
+    }
+
+    private Royaume trouverRoyaumePourEcriture(Integer id) {
+        return daoRoyaume.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Le royaume " + id + " n'existe pas."));
     }

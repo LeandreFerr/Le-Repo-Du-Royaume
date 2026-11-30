@@ -2,32 +2,54 @@ package royaume.service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import org.springframework.transaction.annotation.Transactional;
+import royaume.dao.IDAOAttaque;
 import royaume.dao.IDAOPartie;
+import royaume.dao.IDAORoyaume;
 import royaume.dto.response.TickerResponse;
 import royaume.model.Partie;
+import royaume.model.Royaume;
 import royaume.model.StatutPartie;
+import royaume.model.militaire.Attaque;
+import royaume.model.militaire.StatutAttaque;
 import royaume.model.ticker.HorlogeJeu;
 import royaume.model.ticker.MoteurJeu;
 
 @Service 
 public class TickerService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(TickerService.class);
+
     private final IDAOPartie daoPartie;
+    private final IDAORoyaume daoRoyaume;
+    private final IDAOAttaque daoAttaque;
+
+    @Autowired
+    private ObjectProvider<TickerService> selfProvider;
 
     private final Map<Integer, MoteurJeu> moteurs = new ConcurrentHashMap<>();
 
-    public TickerService(IDAOPartie daoPartie) {
+    public TickerService(IDAOPartie daoPartie, IDAORoyaume daoRoyaume, IDAOAttaque daoAttaque) {
         this.daoPartie = daoPartie;
+        this.daoRoyaume = daoRoyaume;
+        this.daoAttaque = daoAttaque;
     }
 
     @Transactional 
@@ -39,19 +61,48 @@ public class TickerService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La partie id=" + partieId + " n'est pas EN_COURS");
         }
 
+        List<Attaque> attaquesPartie = new ArrayList<>();
+        if (!partie.getRoyaumes().isEmpty()) {
+            partie.getRoyaumes().stream()
+                .map(Royaume::getId)
+                .filter(Objects::nonNull)
+                .sorted()
+                .forEach(daoRoyaume::findByIdForUpdate);
+
+            Set<Integer> royaumeIds = partie.getRoyaumes().stream()
+                .map(Royaume::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+            if (!royaumeIds.isEmpty()) {
+                attaquesPartie = daoAttaque.findByStatutIn(List.of(StatutAttaque.ALLER, StatutAttaque.RETOUR))
+                    .stream()
+                    .filter(a -> a.getAttaquant() != null && royaumeIds.contains(a.getAttaquant().getId()))
+                    .collect(Collectors.toCollection(ArrayList::new));
+            }
+        }
+
         MoteurJeu moteur = moteurs.computeIfAbsent(partieId, id -> new MoteurJeu(partie, new HorlogeJeu(LocalDateTime.now(), partie.getVitesseJeu())));
         moteur.setPartie(partie);
+        moteur.setAttaques(attaquesPartie);
         moteur.executerTick(Duration.ofSeconds(secondes));
+        if (!attaquesPartie.isEmpty()) {
+            daoAttaque.saveAll(attaquesPartie);
+        }
         daoPartie.save(partie);
         return new TickerResponse(partieId, moteur.getHorloge().getTempsCourant(), moteur.getHorloge().getVitesseSimulation());
     }
 
-    @Transactional 
     @Scheduled (fixedRate = 60000)
     public void tickAutomatique() {
         List<Partie> partiesEnCours = daoPartie.findByStatut(StatutPartie.EN_COURS);
+        TickerService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
         for (Partie partie : partiesEnCours) {
-            executerTick(partie.getId(), Math.round(60 * partie.getVitesseJeu()));
+            try {
+                proxy.executerTick(partie.getId(), Math.round(60 * partie.getVitesseJeu()));
+            } catch (Exception ex) {
+                LOGGER.warn("Echec du tick automatique pour la partie id={}: {}", partie.getId(), ex.getMessage());
+            }
         }
     }
 

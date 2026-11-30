@@ -22,7 +22,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import royaume.dao.IDAOAttaque;
 import royaume.dao.IDAOPartie;
+import royaume.dao.IDAORoyaume;
 import royaume.dto.response.TickerResponse;
 import royaume.model.Partie;
 import royaume.model.StatutPartie;
@@ -32,6 +34,10 @@ class TickerServiceTest {
 
     @Mock
     private IDAOPartie daoPartie;
+    @Mock
+    private IDAORoyaume daoRoyaume;
+    @Mock
+    private IDAOAttaque daoAttaque;
 
     @InjectMocks
     private TickerService tickerService;
