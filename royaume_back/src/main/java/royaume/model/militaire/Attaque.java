@@ -81,6 +81,11 @@ public class Attaque {
 
     public Attaque(Royaume attaquant, Royaume defenseur,
                    List<ContingentTroupe> troupes, LocalDateTime dateDepart, double distance) {
+        this(attaquant, defenseur, troupes, dateDepart, distance, 1.0);
+    }
+
+    public Attaque(Royaume attaquant, Royaume defenseur,
+                   List<ContingentTroupe> troupes, LocalDateTime dateDepart, double distance, double vitesseJeu) {
         if (attaquant == null || defenseur == null) {
             throw new IllegalArgumentException("Attaquant et défenseur requis");
         }
@@ -96,21 +101,32 @@ public class Attaque {
         if (!Double.isFinite(distance) || distance <= 0) {
             throw new IllegalArgumentException("La distance doit être strictement positive");
         }
+        if (!Double.isFinite(vitesseJeu) || vitesseJeu <= 0) {
+            throw new IllegalArgumentException("La vitesse de jeu doit être strictement positive");
+        }
         this.attaquant = attaquant;
         this.defenseur = defenseur;
         this.troupesEnvoyees = troupes;
         this.dateDepart = dateDepart;
-        this.tempsTrajet = calculerTempsAller(distance);
+        this.tempsTrajet = calculerTempsAller(distance, vitesseJeu);
         this.dateImpact = dateDepart.plus(tempsTrajet);
     }
 
     /** Durée = distance / vitesse de l'unité la plus lente. */
     public Duration calculerTempsAller(double distance) {
+        return calculerTempsAller(distance, 1.0);
+    }
+
+    public Duration calculerTempsAller(double distance, double vitesseJeu) {
+        if (!Double.isFinite(vitesseJeu) || vitesseJeu <= 0) {
+            throw new IllegalArgumentException("La vitesse de jeu doit être strictement positive");
+        }
         int vitesseMin = troupesEnvoyees.stream()
                 .filter(c -> c.getQuantite() > 0)
                 .mapToInt(c -> c.getType().getVitesse())
                 .min().orElseThrow(() -> new IllegalStateException("Convoi vide"));
-        return Duration.ofSeconds(Math.round(distance / vitesseMin * 3600));
+        long secondes = Math.max(1L, Math.round((distance / vitesseMin * 3600.0) / vitesseJeu));
+        return Duration.ofSeconds(secondes);
     }
 
     public int calculerCapacitePillage() {

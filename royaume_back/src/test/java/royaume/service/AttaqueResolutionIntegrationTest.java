@@ -49,6 +49,7 @@ class AttaqueResolutionIntegrationTest {
 
     private Royaume attaquant;
     private Royaume defenseur;
+    private Partie partie;
 
     @BeforeEach
     void setUp() {
@@ -61,7 +62,7 @@ class AttaqueResolutionIntegrationTest {
         defenseur = new Royaume(null, "DefenseurInt", peuple);
         defenseur = royaumeDAO.saveAndFlush(defenseur);
 
-        Partie partie = new Partie("PartieAttInt", 1.0, 4);
+        partie = new Partie("PartieAttInt", 1.0, 4);
         partie.inscrireRoyaume(attaquant);
         partie.inscrireRoyaume(defenseur);
         partie.demarrer();
@@ -114,5 +115,28 @@ class AttaqueResolutionIntegrationTest {
         Royaume attaquantFinal = royaumeDAO.findById(attaquant.getId()).orElseThrow();
         assertEquals(10, attaquantFinal.getGarnison().get(0).getQuantite());
         assertTrue(stock(attaquantFinal, Ressource.OR) > orInitialAttaquant);
+    }
+
+    @Test
+    void lancer_diviseTempsTrajetParVitesseJeuDeLaPartie() {
+        AttaqueResponse vitesse1 = attaqueService.lancer(
+            new LancerAttaqueRequest(attaquant.getId(), defenseur.getId(), Map.of(TypeTroupe.CAVALIER, 10))
+        );
+
+        partie.setVitesseJeu(20.0);
+        partieDAO.saveAndFlush(partie);
+
+        Royaume attaquantRech = royaumeDAO.findById(attaquant.getId()).orElseThrow();
+        attaquantRech.ajouterTroupes(TypeTroupe.CAVALIER, 10);
+        royaumeDAO.saveAndFlush(attaquantRech);
+
+        AttaqueResponse vitesse20 = attaqueService.lancer(
+            new LancerAttaqueRequest(attaquant.getId(), defenseur.getId(), Map.of(TypeTroupe.CAVALIER, 10))
+        );
+
+        long secV1 = vitesse1.tempsTrajet().getSeconds();
+        long secV20 = vitesse20.tempsTrajet().getSeconds();
+        assertEquals(Math.max(1L, Math.round((double) secV1 / 20.0)), secV20, 1L);
+        assertTrue(secV20 < secV1 / 10);
     }
 }

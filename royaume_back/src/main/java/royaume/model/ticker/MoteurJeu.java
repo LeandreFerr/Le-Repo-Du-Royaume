@@ -45,21 +45,27 @@ public class MoteurJeu {
     // Méthodes métier
 
     public void executerTick(Duration duree) {
+        executerTick(duree, null);
+    }
+
+    public void executerTick(Duration duree, LocalDateTime tempsReferenceEvenements) {
         if (duree == null) {
             throw new IllegalArgumentException("La durée ne peut pas être null.");
         }
         horloge.avancerTemps(duree);
-        LocalDateTime tempsCourantHorloge = horloge.getTempsCourant();
+        LocalDateTime tempsEvenements = (tempsReferenceEvenements != null)
+            ? tempsReferenceEvenements
+            : horloge.getTempsCourant();
 
         partie.getRoyaumes().stream()
             .filter(r -> !r.isEnRuine())
             .forEach(r -> {
                 traiterProductions(r, duree);
                 traiterCroissancePopulation(r, duree);
-                traiterChantiers(r, tempsCourantHorloge);
-                r.traiterFormations(tempsCourantHorloge);
+                traiterChantiers(r, tempsEvenements);
+                r.traiterFormations(tempsEvenements);
             });
-        traiterAttaques(tempsCourantHorloge);
+        traiterAttaques(tempsEvenements);
     }
 
     public void addAttaque(Attaque attaque) {

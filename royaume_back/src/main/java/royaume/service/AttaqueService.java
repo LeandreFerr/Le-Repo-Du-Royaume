@@ -10,11 +10,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 import royaume.dao.IDAOAttaque;
 import royaume.dao.IDAOEmplacementCarte;
+import royaume.dao.IDAOPartie;
 import royaume.dao.IDAORoyaume;
 import royaume.dto.QuantiteRessourceDTO;
 import royaume.dto.request.LancerAttaqueRequest;
 import royaume.dto.response.AttaqueResponse;
 import royaume.dto.response.ContingentTroupeResponse;
+import royaume.model.Partie;
 import royaume.model.Royaume;
 import royaume.model.militaire.Attaque;
 import royaume.model.militaire.ContingentTroupe;
@@ -27,11 +29,15 @@ public class AttaqueService {
     private final IDAOAttaque daoAttaque;
     private final IDAORoyaume daoRoyaume;
     private final IDAOEmplacementCarte daoEmplacementCarte;
+    private final IDAOPartie daoPartie;
 
-    public AttaqueService(IDAOAttaque daoAttaque, IDAORoyaume daoRoyaume, IDAOEmplacementCarte daoEmplacementCarte) {
+    public AttaqueService(IDAOAttaque daoAttaque, IDAORoyaume daoRoyaume,
+                          IDAOEmplacementCarte daoEmplacementCarte, IDAOPartie daoPartie) {
         this.daoAttaque = daoAttaque;
         this.daoRoyaume = daoRoyaume;
-        this.daoEmplacementCarte = daoEmplacementCarte;   }
+        this.daoEmplacementCarte = daoEmplacementCarte;
+        this.daoPartie = daoPartie;
+    }
 
     @Transactional
     public AttaqueResponse lancer(LancerAttaqueRequest request) {
@@ -62,8 +68,12 @@ public class AttaqueService {
         try {
             double distance = attaquant.getEmplacement().getCarte()
                     .calculerDistanceEntre(attaquant, defenseur);
+            double vitesseJeu = daoPartie.findFirstByRoyaumeId(attaquant.getId())
+                    .map(Partie::getVitesseJeu)
+                    .filter(v -> Double.isFinite(v) && v > 0.0)
+                    .orElse(1.0);
 
-            Attaque attaque = attaquant.lancerAttaque(defenseur, request.troupes(), distance, LocalDateTime.now());
+            Attaque attaque = attaquant.lancerAttaque(defenseur, request.troupes(), distance, LocalDateTime.now(), vitesseJeu);
             daoRoyaume.save(attaquant);
             return convertirEnResponse(daoAttaque.save(attaque));
         } catch (IllegalArgumentException exception) {

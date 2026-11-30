@@ -54,6 +54,15 @@ public class TickerService {
 
     @Transactional 
     public TickerResponse executerTick(Integer partieId, long secondes) {
+        return executerTickInterne(partieId, secondes, null);
+    }
+
+    @Transactional
+    public TickerResponse executerTickTempsReel(Integer partieId, long secondes) {
+        return executerTickInterne(partieId, secondes, LocalDateTime.now());
+    }
+
+    private TickerResponse executerTickInterne(Integer partieId, long secondes, LocalDateTime tempsReferenceEvenements) {
         Partie partie = daoPartie.findById(partieId)
              .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La partie id=" + partieId + " n'existe pas."));
 
@@ -85,7 +94,7 @@ public class TickerService {
         MoteurJeu moteur = moteurs.computeIfAbsent(partieId, id -> new MoteurJeu(partie, new HorlogeJeu(LocalDateTime.now(), partie.getVitesseJeu())));
         moteur.setPartie(partie);
         moteur.setAttaques(attaquesPartie);
-        moteur.executerTick(Duration.ofSeconds(secondes));
+        moteur.executerTick(Duration.ofSeconds(secondes), tempsReferenceEvenements);
         if (!attaquesPartie.isEmpty()) {
             daoAttaque.saveAll(attaquesPartie);
         }
@@ -99,7 +108,7 @@ public class TickerService {
         TickerService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
         for (Partie partie : partiesEnCours) {
             try {
-                proxy.executerTick(partie.getId(), Math.round(60 * partie.getVitesseJeu()));
+                proxy.executerTickTempsReel(partie.getId(), Math.round(60 * partie.getVitesseJeu()));
             } catch (Exception ex) {
                 LOGGER.warn("Echec du tick automatique pour la partie id={}: {}", partie.getId(), ex.getMessage());
             }

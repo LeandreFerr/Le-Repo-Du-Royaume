@@ -766,6 +766,11 @@ public LocalDateTime getDateAtteinteNiveau() {
 	// (contingent fait office de map)   //  c'est bon ?
 	public Attaque lancerAttaque(Royaume cible, Map<TypeTroupe, Integer> troupes,
 								double distance, LocalDateTime maintenant) {
+		return lancerAttaque(cible, troupes, distance, maintenant, 1.0);
+	}
+
+	public Attaque lancerAttaque(Royaume cible, Map<TypeTroupe, Integer> troupes,
+								double distance, LocalDateTime maintenant, double vitesseJeu) {
 		// coherence attaque
 		if (cible == null || troupes == null) throw new IllegalArgumentException("Cible et troupes requises");
 		if (cible == this) throw new IllegalArgumentException("Un royaume ne peut pas s'attaquer lui-même");
@@ -786,7 +791,7 @@ public LocalDateTime getDateAtteinteNiveau() {
 			garnison.get(e.getKey()).retirer(e.getValue());
 			convoi.add(new ContingentTroupe(e.getKey(), e.getValue()));
 		}
-		return new Attaque(this, cible, convoi, maintenant, distance);
+		return new Attaque(this, cible, convoi, maintenant, distance, vitesseJeu);
 	}
 
 	/** Pertes subies par la garnison (ratio entre 0 et 1). */
