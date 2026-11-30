@@ -170,4 +170,23 @@ class TickerServiceTest {
 
         assertEquals(StatutAttaque.ALLER, attaque.getStatut());
     }
+
+    @Test
+    void tickAutomatique_devraitAvancerHorlogeDe10SecondesFoisVitesseJeu() {
+        Partie partie = new Partie("Vitesse 2", 2.0, 4);
+        partie.setId(30);
+        partie.setStatut(StatutPartie.EN_COURS);
+
+        when(daoPartie.findByStatut(StatutPartie.EN_COURS)).thenReturn(List.of(partie));
+        when(daoPartie.findById(30)).thenReturn(Optional.of(partie));
+        when(daoPartie.save(partie)).thenReturn(partie);
+
+        tickerService.tickAutomatique();
+        LocalDateTime t1 = tickerService.getTempsCourant(30).tempsCourant();
+
+        tickerService.tickAutomatique();
+        LocalDateTime t2 = tickerService.getTempsCourant(30).tempsCourant();
+
+        assertEquals(t1.plusSeconds(20), t2);
+    }
 }
