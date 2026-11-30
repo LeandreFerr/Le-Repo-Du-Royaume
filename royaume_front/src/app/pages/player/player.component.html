@@ -391,6 +391,7 @@
   @if (!estEnAttente && activePage === 'batiments' && royaume) {
     <app-kingdom-buildings
       [royaume]="royaume"
+      [vitesseJeu]="partie?.vitesseJeu ?? 1"
       (royaumeModifie)="onRoyaumeModifie()">
     </app-kingdom-buildings>
   }

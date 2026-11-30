@@ -41,6 +41,7 @@ import {
 export class KingdomBuildingsComponent implements OnInit, OnChanges, OnDestroy {
 
   @Input({ required: true }) royaume!: Royaume;
+  @Input() vitesseJeu = 1;
   @Output() royaumeModifie = new EventEmitter<void>();
 
   private readonly royaumeService = inject(RoyaumeService);
@@ -785,16 +786,20 @@ private constructionEchouee(erreur: any): void {
   }
 
 
+  private get vitesseEffective(): number {
+    return Number.isFinite(this.vitesseJeu) && this.vitesseJeu > 0 ? this.vitesseJeu : 1;
+  }
+
   getProductionBatimentHeure(batiment: Batiment): number {
-    return (batiment.productionBaseHeure ?? 0) * batiment.niveau;
+    return (batiment.productionBaseHeure ?? 0) * batiment.niveau * this.vitesseEffective;
   }
 
   getCroissanceMaisonPct(batiment: Batiment): number {
-    return (batiment.bonusPropre ?? 0) * 100;
+    return (batiment.bonusPropre ?? 0) * 100 * this.vitesseEffective;
   }
 
   getProductionPopulationMaison(batiment: Batiment): number {
-    return (this.royaume?.populationDisponible ?? 0) * (batiment.bonusPropre ?? 0);
+    return (this.royaume?.populationDisponible ?? 0) * (batiment.bonusPropre ?? 0) * this.vitesseEffective;
   }
 
   // ========================================
