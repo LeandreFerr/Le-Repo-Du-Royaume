@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,9 @@ public class TickerService {
 
     @Autowired
     private ObjectProvider<TickerService> selfProvider;
+
+    @Value("${royaume.ticker.interval-ms:10000}")
+    private long intervalMs = 10000L;
 
     private final Map<Integer, MoteurJeu> moteurs = new ConcurrentHashMap<>();
 
@@ -102,13 +106,15 @@ public class TickerService {
         return new TickerResponse(partieId, moteur.getHorloge().getTempsCourant(), moteur.getHorloge().getVitesseSimulation());
     }
 
-    @Scheduled (fixedRate = 60000)
+    @Scheduled(fixedDelayString = "${royaume.ticker.interval-ms:10000}")
     public void tickAutomatique() {
         List<Partie> partiesEnCours = daoPartie.findByStatut(StatutPartie.EN_COURS);
         TickerService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        double intervalSecondes = Math.max(1.0, intervalMs / 1000.0);
         for (Partie partie : partiesEnCours) {
             try {
-                proxy.executerTickTempsReel(partie.getId(), Math.round(60 * partie.getVitesseJeu()));
+                long secondesSimulees = Math.max(1L, Math.round(intervalSecondes * partie.getVitesseJeu()));
+                proxy.executerTickTempsReel(partie.getId(), secondesSimulees);
             } catch (Exception ex) {
                 LOGGER.warn("Echec du tick automatique pour la partie id={}: {}", partie.getId(), ex.getMessage());
             }
