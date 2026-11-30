@@ -1,16 +1,23 @@
 package royaume.dao;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
 import royaume.model.OffreMarche;
 import royaume.model.Ressource;
 import royaume.model.StatutOffre;
 
 public interface IDAOOffreMarche extends JpaRepository<OffreMarche, Integer> {
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT o FROM OffreMarche o WHERE o.id = :id")
+	Optional<OffreMarche> findByIdForUpdate(@Param("id") Integer id);
 
 	List<OffreMarche> findByStatut(StatutOffre statut);
 	List<OffreMarche> findByStatutAndProposeRessource (StatutOffre statut, Ressource ressource);

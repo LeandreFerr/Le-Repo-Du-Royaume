@@ -1,8 +1,11 @@
 package royaume.dao;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import royaume.model.Royaume;
 import royaume.model.militaire.SessionEntrainement;
@@ -14,5 +17,9 @@ public interface IDAOSessionEntrainement extends JpaRepository<SessionEntraineme
 
     List<SessionEntrainement> findByRoyaumeAndFinalisee(Royaume royaume, boolean finalisee);
 
+    boolean existsByRoyaumeIdAndFinaliseeFalseAndDateFinPrevueLessThanEqual(Integer royaumeId, LocalDateTime date);
+
+    @Query("SELECT DISTINCT s.royaume.id FROM SessionEntrainement s WHERE s.finalisee = false AND s.dateFinPrevue <= :date")
+    List<Integer> findRoyaumeIdsAvecSessionsEchues(@Param("date") LocalDateTime date);
 
 }

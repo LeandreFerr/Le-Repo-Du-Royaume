@@ -4,8 +4,10 @@ package royaume.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import royaume.dao.IDAOMessage;
 import royaume.dao.IDAOPartie;
@@ -52,19 +54,19 @@ public class MessageService {
         Utilisateur expediteur = utilisateurDAO
                 .findById(request.expediteurId())
                 .orElseThrow(() ->
-                    new RuntimeException("Expéditeur introuvable.")
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Expéditeur introuvable.")
                 );
 
         Utilisateur destinataire = utilisateurDAO
                 .findById(request.destinataireId())
                 .orElseThrow(() ->
-                    new RuntimeException("Destinataire introuvable.")
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Destinataire introuvable.")
                 );
 
         Partie partie = partieDAO
                 .findById(request.partieId())
                 .orElseThrow(() ->
-                    new RuntimeException("Partie introuvable.")
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Partie introuvable.")
                 );
 
         Message message = new Message();
@@ -91,12 +93,21 @@ public class MessageService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public Integer trouverDestinataireIdParMessage(Integer messageId) {
+        Message message = messageDAO.findById(messageId)
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Message introuvable.")
+            );
+        return message.getDestinataire().getId();
+    }
+
     @Transactional
 public void marquerCommeLu(Integer messageId) {
 
     Message message = messageDAO.findById(messageId)
         .orElseThrow(() ->
-            new RuntimeException("Message introuvable.")
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Message introuvable.")
         );
 
     message.setLu(true);
