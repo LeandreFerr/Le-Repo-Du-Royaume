@@ -203,11 +203,11 @@ public class AmeliorerRoyaumeService {
     // =========================================================
 
     private int populationTotale(Royaume royaume) {
-
-        return royaume.getPopulationDisponible()
+        long total = (long) royaume.getPopulationDisponible()
             + royaume.getPopulationOuvriere()
             + royaume.getPopulationMilitaire()
             + royaume.getPopulationEnEntrainement();
+        return (int) Math.min(Integer.MAX_VALUE, total);
     }
 
     // =========================================================

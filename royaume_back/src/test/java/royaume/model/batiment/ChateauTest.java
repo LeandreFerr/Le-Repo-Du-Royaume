@@ -185,6 +185,34 @@ class ChateauTest {
                 () -> assertEquals(null, maison.getChantier())
             );
         }
+
+        @Test
+        @DisplayName("Un château ne peut pas être amélioré directement via Batiment.ameliorer()")
+        void testChateauInterditAmeliorationDirecte() {
+            int pvMaxInitial = chateau.getPointsDeVieMax();
+
+            IllegalStateException ex = assertThrows(
+                IllegalStateException.class,
+                () -> chateau.ameliorer(1, royaume)
+            );
+
+            assertTrue(ex.getMessage().contains("niveau du royaume"));
+            assertEquals(1, chateau.getNiveau());
+            assertEquals(pvMaxInitial, chateau.getPointsDeVieMax());
+        }
+
+        @Test
+        @DisplayName("synchroniserAvecNiveauRoyaume resynchronise un château désynchronisé")
+        void synchroniserAvecNiveauRoyaume_corrigeDecalage() {
+            chateau.ameliorer();
+            chateau.ameliorer();
+            assertEquals(3, chateau.getNiveau());
+
+            chateau.synchroniserAvecNiveauRoyaume(2);
+
+            assertEquals(2, chateau.getNiveau());
+            assertEquals(2, chateau.getNiveauPalierDebloque());
+        }
     }
 
     // =========================================================================
