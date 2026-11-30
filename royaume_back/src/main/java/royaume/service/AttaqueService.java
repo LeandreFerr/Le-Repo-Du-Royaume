@@ -3,6 +3,9 @@ package royaume.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,13 +26,18 @@ import royaume.model.militaire.ContingentTroupe;
 import royaume.model.militaire.StatutAttaque;
 
 @Service
-@Transactional(readOnly = true)
 public class AttaqueService {
 
     private final IDAOAttaque daoAttaque;
     private final IDAORoyaume daoRoyaume;
     private final IDAOEmplacementCarte daoEmplacementCarte;
     private final IDAOPartie daoPartie;
+
+    @Autowired
+    private ObjectProvider<AttaqueService> selfProvider;
+
+    @Value("${royaume.attaque.facteur-temps-trajet:0.025}")
+    private double facteurTempsTrajet = 0.025;
 
     public AttaqueService(IDAOAttaque daoAttaque, IDAORoyaume daoRoyaume,
                           IDAOEmplacementCarte daoEmplacementCarte, IDAOPartie daoPartie) {
@@ -72,8 +80,12 @@ public class AttaqueService {
                     .map(Partie::getVitesseJeu)
                     .filter(v -> Double.isFinite(v) && v > 0.0)
                     .orElse(1.0);
+            double facteur = (Double.isFinite(facteurTempsTrajet) && facteurTempsTrajet > 0.0)
+                    ? facteurTempsTrajet
+                    : 0.025;
+            double vitesseEffective = vitesseJeu / facteur;
 
-            Attaque attaque = attaquant.lancerAttaque(defenseur, request.troupes(), distance, LocalDateTime.now(), vitesseJeu);
+            Attaque attaque = attaquant.lancerAttaque(defenseur, request.troupes(), distance, LocalDateTime.now(), vitesseEffective);
             daoRoyaume.save(attaquant);
             return convertirEnResponse(daoAttaque.save(attaque));
         } catch (IllegalArgumentException exception) {
@@ -92,6 +104,7 @@ public class AttaqueService {
         }
     }
 
+    @Transactional(readOnly = true)
     public List<Integer> listerIdsAttaquesEchues(LocalDateTime maintenant) {
         return daoAttaque.findByStatutIn(List.of(StatutAttaque.ALLER, StatutAttaque.RETOUR))
                 .stream()
@@ -100,14 +113,29 @@ public class AttaqueService {
                 .toList();
     }
 
-    @Transactional
     public boolean traiterAttaqueSiEchue(Integer attaqueId, LocalDateTime maintenant) {
+        Integer attaquantId = daoAttaque.findAttaquantIdById(attaqueId).orElse(null);
+        Integer defenseurId = daoAttaque.findDefenseurIdById(attaqueId).orElse(null);
+        if (attaquantId == null || defenseurId == null) {
+            return false;
+        }
+        AttaqueService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.traiterAttaqueSiEchueDansTransaction(attaqueId, attaquantId, defenseurId, maintenant);
+    }
+
+    @Transactional
+    public boolean traiterAttaqueSiEchueDansTransaction(
+            Integer attaqueId,
+            Integer attaquantId,
+            Integer defenseurId,
+            LocalDateTime maintenant) {
+        verrouillerRoyaumesOrdonnes(attaquantId, defenseurId);
+
         Attaque attaque = daoAttaque.findByIdForUpdate(attaqueId).orElse(null);
         if (attaque == null || !estAttaqueEchue(attaque, maintenant)) {
             return false;
         }
 
-        verrouillerRoyaumesOrdonnes(attaque.getAttaquant().getId(), attaque.getDefenseur().getId());
         rattacherEmplacementSiAbsent(attaque.getAttaquant());
         rattacherEmplacementSiAbsent(attaque.getDefenseur());
 
@@ -158,11 +186,23 @@ public class AttaqueService {
         }
     }
     
-    @Transactional
     public AttaqueResponse resoudreCombat(Integer attaqueId) {
+        Integer attaquantId = daoAttaque.findAttaquantIdById(attaqueId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "L'attaque " + attaqueId + " n'existe pas."));
+        Integer defenseurId = daoAttaque.findDefenseurIdById(attaqueId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "L'attaque " + attaqueId + " n'existe pas."));
+
+        AttaqueService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.resoudreCombatDansTransaction(attaqueId, attaquantId, defenseurId);
+    }
+
+    @Transactional
+    public AttaqueResponse resoudreCombatDansTransaction(Integer attaqueId, Integer attaquantId, Integer defenseurId) {
+        verrouillerRoyaumesOrdonnes(attaquantId, defenseurId);
         Attaque attaque = trouverEntitePourEcriture(attaqueId);
 
-        verrouillerRoyaumesOrdonnes(attaque.getAttaquant().getId(), attaque.getDefenseur().getId());
         rattacherEmplacementSiAbsent(attaque.getAttaquant());
         rattacherEmplacementSiAbsent(attaque.getDefenseur());
 
@@ -178,11 +218,20 @@ public class AttaqueService {
         }
     }
 
-    @Transactional
     public AttaqueResponse receptionnerRetour(Integer attaqueId) {
+        Integer attaquantId = daoAttaque.findAttaquantIdById(attaqueId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "L'attaque " + attaqueId + " n'existe pas."));
+
+        AttaqueService proxy = (selfProvider != null) ? selfProvider.getObject() : this;
+        return proxy.receptionnerRetourDansTransaction(attaqueId, attaquantId);
+    }
+
+    @Transactional
+    public AttaqueResponse receptionnerRetourDansTransaction(Integer attaqueId, Integer attaquantId) {
+        trouverRoyaumePourEcriture(attaquantId);
         Attaque attaque = trouverEntitePourEcriture(attaqueId);
 
-        trouverRoyaumePourEcriture(attaque.getAttaquant().getId());
         rattacherEmplacementSiAbsent(attaque.getAttaquant());
 
         try {
@@ -196,10 +245,12 @@ public class AttaqueService {
         }
     }
 
+    @Transactional(readOnly = true)
     public AttaqueResponse trouverParId(Integer id) {
         return convertirEnResponse(trouverEntiteParId(id));
     }
 
+    @Transactional(readOnly = true)
     public List<AttaqueResponse> rechercher(StatutAttaque statut, Integer attaquantId, Integer defenseurId) {
 
         List<Attaque> attaques = (statut != null) ? daoAttaque.findByStatut(statut) : daoAttaque.findAll();
@@ -267,6 +318,7 @@ public class AttaqueService {
         return new ContingentTroupeResponse(c.getType(), c.getQuantite());
     }
     
+    @Transactional(readOnly = true)
     public List<ContingentTroupeResponse> trouverTroupesDisponibles(Integer royaumeId) {
         Royaume royaume = trouverRoyaume(royaumeId);
 
