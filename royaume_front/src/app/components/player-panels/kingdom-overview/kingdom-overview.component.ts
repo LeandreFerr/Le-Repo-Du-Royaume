@@ -47,8 +47,11 @@ export class KingdomOverviewComponent {
   }
 
   get productionPopulationHeure(): number {
+    if (this.populationTotale <= 0) {
+      return 0;
+    }
     const vitesse = Number.isFinite(this.vitesseJeu) && this.vitesseJeu > 0 ? this.vitesseJeu : 1;
-    return (this.royaume?.populationDisponible ?? 0) * (this.royaume?.bonusCroissance ?? 0) * vitesse;
+    return 100 * (this.royaume?.bonusCroissance ?? 0) * vitesse;
   }
 
   get populationTotale(): number {

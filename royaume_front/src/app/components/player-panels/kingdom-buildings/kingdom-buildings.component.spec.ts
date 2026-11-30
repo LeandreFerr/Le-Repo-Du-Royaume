@@ -94,5 +94,24 @@ describe('KingdomBuildingsComponent', () => {
 
     component.vitesseJeu = Number.NaN;
     expect(component.getProductionPopulationMaison(maison)).toBeCloseTo(12);
+
+    // Reste stable même si toute la population est assignée aux chantiers
+    component.vitesseJeu = 1;
+    component.royaume = {
+      ...royaumeMock,
+      populationDisponible: 0,
+      populationOuvriere: 100
+    };
+    expect(component.getProductionPopulationMaison(maison)).toBeCloseTo(12);
+
+    // Retombe à 0 si la population totale du royaume est nulle
+    component.royaume = {
+      ...royaumeMock,
+      populationDisponible: 0,
+      populationOuvriere: 0,
+      populationEnEntrainement: 0,
+      populationMilitaire: 0
+    };
+    expect(component.getProductionPopulationMaison(maison)).toBe(0);
   });
 });
