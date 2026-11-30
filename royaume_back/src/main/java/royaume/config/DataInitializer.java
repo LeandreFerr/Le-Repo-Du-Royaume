@@ -119,6 +119,18 @@ public class DataInitializer {
 			Integer idPrincesses = rPrincesses.getId();
 			Integer idLicornes = rLicornes.getId();
 
+			rTeuteus.crediterRessources(Ressource.BOIS, 300);
+			rTeuteus.crediterRessources(Ressource.PIERRE, 100);
+			royaumeDAO.saveAndFlush(rTeuteus);
+
+			rCanards.crediterRessources(Ressource.BOIS, 300);
+			rCanards.crediterRessources(Ressource.PIERRE, 100);
+			royaumeDAO.saveAndFlush(rCanards);
+
+			rLicornes.crediterRessources(Ressource.BOIS, 200);
+			rLicornes.crediterRessources(Ressource.PIERRE, 100);
+			royaumeDAO.saveAndFlush(rLicornes);
+
 			Maison maison = batimentService.creerMaison(
 					idLicornes,
 					null,
@@ -127,8 +139,8 @@ public class DataInitializer {
 			);
 			System.out.println("Maison créée : " + maison.getNom());
 
-			batimentService.creerBatimentProduction(idTeuteus, null, "Mine des teuteus", 500, Ressource.OR, 1, 1);
-			batimentService.creerBatimentProduction(idCanards, null, "Taverne des canards", 500, Ressource.NOURRITURE, 1, 1);
+			batimentService.creerBatimentProduction(idTeuteus, null, "Mine des teuteus", 500, Ressource.OR, 10, 5);
+			batimentService.creerBatimentProduction(idCanards, null, "Taverne des canards", 500, Ressource.NOURRITURE, 20, 3);
 
 			///////////// MARCHE ////////////////////
 

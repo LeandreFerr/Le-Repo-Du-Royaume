@@ -28,6 +28,15 @@ public class BatimentFactory {
             Integer id,
             String nom,
             int ouvriers) {
+        return creerMaison(royaume, id, nom, 1, ouvriers);
+    }
+
+    public static Maison creerMaison(
+            Royaume royaume,
+            Integer id,
+            String nom,
+            int ouvriersMinimum,
+            int ouvriers) {
 
         Maison maison = new Maison(
             null, nom, 1, 200, 200, true // enConstruction
@@ -40,7 +49,7 @@ public class BatimentFactory {
             null,
             maison,
             royaume,
-            1,
+            ouvriersMinimum,
             ouvriers,
             maison.getTempsConstructionBase(),
             false // premier chantier à la création du batiment 
@@ -58,6 +67,27 @@ public class BatimentFactory {
             int pointsDeVie,
             Ressource typeRessource,
             int productionBaseHeure,
+            int ouvriers) {
+        return creerBatimentProduction(
+            royaume,
+            id,
+            nom,
+            pointsDeVie,
+            typeRessource,
+            productionBaseHeure,
+            1,
+            ouvriers
+        );
+    }
+
+    public static BatimentProduction creerBatimentProduction(
+            Royaume royaume,
+            Integer id,
+            String nom,
+            int pointsDeVie,
+            Ressource typeRessource,
+            int productionBaseHeure,
+            int ouvriersMinimum,
             int ouvriers) {
 
 
@@ -78,7 +108,7 @@ public class BatimentFactory {
             id,
             batiment,
             royaume,
-            1,
+            ouvriersMinimum,
             ouvriers,
             batiment.getTempsConstructionBase(),
             false

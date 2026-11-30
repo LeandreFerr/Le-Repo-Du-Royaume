@@ -94,6 +94,11 @@ public class Maison extends Batiment {
     }
 
     @Override
+    protected int calculerPointsDeVieMax() {
+        return 200 * getNiveau();
+    }
+
+    @Override
     public int getTempsConstructionBase() {
         return 120;
     }
