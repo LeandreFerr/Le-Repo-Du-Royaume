@@ -99,6 +99,11 @@ public class Maison extends Batiment {
     }
 
     @Override
+    public void apresFinalisationChantier(Royaume royaume) {
+        actualiserBonus(royaume);
+    }
+
+    @Override
     public int getTempsConstructionBase() {
         return 120;
     }

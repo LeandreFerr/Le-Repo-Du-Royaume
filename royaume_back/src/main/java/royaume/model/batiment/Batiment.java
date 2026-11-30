@@ -263,7 +263,7 @@ public abstract class Batiment {
 	//////////////////////////////////////////////
 	/// 
     /// // Version qui sera appelée quand le chantier se finalise
-	void acheverAmelioration(Royaume royaume) {
+	public void acheverAmelioration(Royaume royaume) {
 
 	    if (royaume == null) {
 	        throw new IllegalArgumentException(
@@ -283,6 +283,10 @@ public abstract class Batiment {
 
 	    pointsDeVieMax = calculerPointsDeVieMax();
 	    pointsDeVie = pointsDeVieMax;
+	}
+
+	public void apresFinalisationChantier(Royaume royaume) {
+		// Hook polymorphique (surchargé par Maison) pour rester compatible avec les proxys Hibernate LAZY
 	}
 	
 	
